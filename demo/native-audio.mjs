@@ -1,4 +1,10 @@
 import { acceptJsonWebSocket } from './signaling.mjs';
+import {
+  createPairingGuard,
+  isLoopbackAddress,
+  isSameOriginRequest,
+  matchesPairingCode,
+} from './security.mjs';
 
 const MAX_NATIVE_AUDIO_BYTES = 64 * 1024;
 
@@ -8,6 +14,7 @@ export function attachNativeAudio(server, { pairingCode } = {}) {
   let phoneClient = null;
   let nativeFormat = null;
   let captureMode = 'computer';
+  const pairingGuard = createPairingGuard();
 
   server.on('upgrade', (request, socket) => {
     const url = new URL(request.url || '/', 'http://audiolink.local');
@@ -19,12 +26,24 @@ export function attachNativeAudio(server, { pairingCode } = {}) {
       return;
     }
 
-    if (role !== 'native' && url.searchParams.get('code') !== pairingCode) {
+    const address = request.socket.remoteAddress || 'unknown';
+    if (role !== 'native' && pairingGuard.isBlocked(address)) {
+      socket.end('HTTP/1.1 429 Too Many Requests\r\nRetry-After: 60\r\n\r\n');
+      return;
+    }
+
+    if (role !== 'native'
+      && (!isSameOriginRequest(request)
+        || !matchesPairingCode(url.searchParams.get('code'), pairingCode))) {
+      pairingGuard.registerFailure(address);
       socket.end('HTTP/1.1 401 Unauthorized\r\n\r\n');
       return;
     }
 
-    if (role === 'native' && !isLoopbackAddress(request.socket.remoteAddress)) {
+    if (role !== 'native') pairingGuard.clear(address);
+
+    if (role === 'native' && (!isLoopbackAddress(request.socket.remoteAddress)
+      || !isSameOriginRequest(request))) {
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
       return;
     }
@@ -126,7 +145,9 @@ export function attachNativeAudio(server, { pairingCode } = {}) {
       || !Number.isInteger(message.channels)
       || message.sampleRate <= 0
       || message.channels <= 0
-      || message.channels > 8) {
+      || message.channels > 8
+      || typeof message.sourceId !== 'string'
+      || message.sourceId.length > 128) {
       peer.close(1003, 'Handshake PCM inválido');
       return;
     }
@@ -135,7 +156,7 @@ export function attachNativeAudio(server, { pairingCode } = {}) {
       sampleRate: message.sampleRate,
       channels: message.channels,
       encoding: message.encoding,
-      sourceId: typeof message.sourceId === 'string' ? message.sourceId : 'native-windows',
+      sourceId: message.sourceId,
     };
     broadcastJson({ type: 'format', ...nativeFormat });
   }
@@ -157,10 +178,4 @@ export function attachNativeAudio(server, { pairingCode } = {}) {
     }
     phoneClient?.sendBinary(payload);
   }
-}
-
-function isLoopbackAddress(address) {
-  return address === '127.0.0.1'
-    || address === '::1'
-    || address === '::ffff:127.0.0.1';
 }

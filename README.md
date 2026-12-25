@@ -30,6 +30,7 @@ servidor local. Para usar a release, não é necessário instalar esses componen
 separadamente.
 
 O passo a passo completo está em [`docs/GUIA_DE_USO.md`](docs/GUIA_DE_USO.md).
+As recomendações e limites de segurança estão em [`SECURITY.md`](SECURITY.md).
 
 ## Escolher o áudio
 

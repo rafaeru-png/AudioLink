@@ -493,3 +493,51 @@ Recarregar a página do telefone, tocar em `Conectar` e confirmar que o navegado
   sem afirmar uma licença de redistribuição até essa decisão.
 - O próximo passo externo é criar o repositório GitHub, enviar o commit inicial,
   marcar `v0.1.0` e anexar o ZIP e o checksum na primeira release.
+
+## 2026-12-25 — auditoria de segurança e aceitação do transporte
+
+### Implementado
+
+- `demo/server.mjs` agora exige HTTPS quando o servidor é aberto para a rede
+  local, restringe a API de sessão e a página de controle ao loopback, expõe
+  somente os arquivos públicos necessários ao celular e envia cabeçalhos de
+  segurança básicos.
+- `demo/security.mjs`, `demo/signaling.mjs` e `demo/native-audio.mjs` validam
+  origem, código de pareamento, tipos de mensagem, tamanho de `sourceId` e
+  tentativas repetidas. O WebSocket rejeita quadros inválidos e encerra
+  consumidores lentos antes de acumular áudio sem limite.
+- `scripts/start-demo.ps1` deixou de usar uma senha fixa para o certificado
+  temporário, gera um PFX novo por sessão, remove o PFX depois que o servidor
+  começa e inicia o Node por uma API de processo que devolve um PID confiável.
+- `MainWindow.xaml.cs` usa um arquivo temporário atômico para receber esse PID;
+  a aceitação confirmou que o link é gerado e que o servidor iniciado é
+  encerrado ao fechar a janela.
+- `MainWindow.xaml.cs` passa a restringir a ponte ao servidor local e encerra o
+  servidor que iniciou ao fechar a janela. `package-release.ps1` valida a
+  versão antes de compor caminhos e inclui `SECURITY.md` no pacote.
+- `demo/app.js` deixou de inserir mensagens dinâmicas com `innerHTML`.
+
+### Comprovado
+
+- `npm.cmd test`: 11 testes passaram, incluindo os quatro testes novos de
+  segurança.
+- `node --check` passou em `security.mjs`, `server.mjs`, `signaling.mjs`,
+  `native-audio.mjs`, `app.js` e `phone.js`.
+- O servidor local respondeu `200` para `/api/session` e `/phone`, enviou CSP,
+  `Permissions-Policy`, `Referrer-Policy` e `nosniff`, e respondeu `404` para
+  `signaling.mjs`.
+- O servidor recusou iniciar em `0.0.0.0` sem HTTPS.
+- `dotnet build .\AudioLink.sln --no-restore`: sucesso, 0 avisos e 0 erros,
+  usando o SDK local .NET 8.0.428 no Windows 10 build 19045.
+- O ZIP final foi extraído em uma pasta limpa. O checksum SHA-256 conferiu:
+  `01867346ea862acd03523c1a90cd9465eeb35a33737b6b5833d7f32188d99716`.
+- O `AudioLink.exe` da pasta extraída iniciou o `runtime\\node.exe`, respondeu
+  `200` na API HTTPS local e encerrou o servidor junto com a janela.
+
+### Pendente
+
+- Ainda falta validar a gravação final e a política de certificado em aparelhos
+  Android/iPhone reais. A auditoria cobre o código e o pacote, não garante que
+  uma rede pública, firewall ou navegador específico seja confiável.
+- O aceite de pacote está concluído. O próximo passo é criar o repositório,
+  enviar o commit e publicar `v0.1.0` com o ZIP e o checksum.

@@ -6,6 +6,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+if ($Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$') {
+  throw 'Version precisa seguir o formato semver simples, por exemplo 0.1.0.'
+}
+
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $distRoot = Join-Path $projectRoot 'dist'
 $packageName = "AudioLink-v$Version-win-x64"
@@ -61,6 +65,7 @@ Copy-Item -Path (Join-Path $projectRoot 'scripts\start-demo.ps1') -Destination (
 Copy-Item -Path (Join-Path $projectRoot 'scripts\Start-AudioLink.cmd') -Destination (Join-Path $packageRoot 'Start-AudioLink.cmd') -Force
 Copy-Item -Path (Join-Path $projectRoot 'README.md') -Destination $packageRoot -Force
 Copy-Item -Path (Join-Path $projectRoot 'CHANGELOG.md') -Destination $packageRoot -Force
+Copy-Item -Path (Join-Path $projectRoot 'SECURITY.md') -Destination $packageRoot -Force
 Copy-Item -Path (Join-Path $projectRoot 'docs\GUIA_DE_USO.md') -Destination $packageRoot -Force
 
 $runtimeRoot = Join-Path $packageRoot 'runtime'

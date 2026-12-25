@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _timer;
     private readonly HttpClient _localServerClient = CreateLocalServerClient();
     private readonly SemaphoreSlim _localServerGate = new(1, 1);
+    private Process? _localServerProcess;
     private CancellationTokenSource? _audioProcessingCts;
     private Task? _audioProcessingTask;
     private WasapiCaptureSource? _systemCapture;
@@ -177,8 +178,9 @@ public partial class MainWindow : Window
                 }
             });
         }
-        catch
+        catch (Exception exception)
         {
+            LogStartupFailure(exception);
             await Dispatcher.InvokeAsync(() =>
             {
                 PairingCodeText.Text = "indisponível";
@@ -194,6 +196,11 @@ public partial class MainWindow : Window
 
     private async Task EnsureLocalServerAsync(Uri configuredUri)
     {
+        if (!IsLoopbackHost(configuredUri.Host))
+        {
+            throw new InvalidOperationException("O servidor interno do AudioLink precisa permanecer no próprio computador.");
+        }
+
         await _localServerGate.WaitAsync();
         try
         {
@@ -214,7 +221,7 @@ public partial class MainWindow : Window
                 throw new InvalidOperationException("Não encontrei o servidor local do AudioLink nesta instalação.");
             }
 
-            StartLocalServer(projectRoot, configuredUri);
+            _localServerProcess = StartLocalServer(projectRoot, configuredUri);
             var deadline = DateTime.UtcNow.AddSeconds(10);
             while (DateTime.UtcNow < deadline)
             {
@@ -276,10 +283,13 @@ public partial class MainWindow : Window
         return null;
     }
 
-    private static void StartLocalServer(string projectRoot, Uri configuredUri)
+    private static Process StartLocalServer(string projectRoot, Uri configuredUri)
     {
         var port = configuredUri.IsDefaultPort ? 4179 : configuredUri.Port;
         var scriptPath = Path.Combine(projectRoot, "scripts", "start-demo.ps1");
+        var pidDirectory = Path.Combine(Path.GetTempPath(), "AudioLink-Codex");
+        Directory.CreateDirectory(pidDirectory);
+        var pidPath = Path.Combine(pidDirectory, $"server-{Guid.NewGuid():N}.pid");
         var startInfo = new ProcessStartInfo
         {
             FileName = "powershell.exe",
@@ -298,9 +308,61 @@ public partial class MainWindow : Window
         startInfo.ArgumentList.Add("-BindAddress");
         startInfo.ArgumentList.Add("0.0.0.0");
         startInfo.ArgumentList.Add("-Https");
+        startInfo.ArgumentList.Add("-PidPath");
+        startInfo.ArgumentList.Add(pidPath);
 
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Não foi possível iniciar o servidor local do AudioLink.");
+        try
+        {
+            using var launcher = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Não foi possível iniciar o servidor local do AudioLink.");
+            launcher.WaitForExit();
+            if (launcher.ExitCode != 0)
+            {
+                throw new InvalidOperationException("Não foi possível iniciar o servidor local do AudioLink.");
+            }
+
+            var deadline = DateTime.UtcNow.AddSeconds(3);
+            var pidText = string.Empty;
+            var serverPid = 0;
+            while (DateTime.UtcNow < deadline)
+            {
+                try
+                {
+                    if (File.Exists(pidPath))
+                    {
+                        pidText = File.ReadAllText(pidPath).Trim();
+                        if (int.TryParse(pidText, out serverPid))
+                        {
+                            break;
+                        }
+                    }
+                }
+                catch (IOException)
+                {
+                    // O PowerShell ainda pode estar terminando a escrita do PID.
+                }
+
+                Thread.Sleep(50);
+            }
+
+            if (serverPid <= 0)
+            {
+                throw new InvalidOperationException("O servidor local do AudioLink não informou um processo válido.");
+            }
+
+            return Process.GetProcessById(serverPid);
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(pidPath);
+            }
+            catch (IOException)
+            {
+                // O arquivo temporário será substituído na próxima execução.
+            }
+        }
     }
 
     private void StartInputCapture()
@@ -785,8 +847,39 @@ public partial class MainWindow : Window
     {
         _timer.Stop();
         StopNativeCapture();
+        StopLocalServer();
         _localServerClient.Dispose();
         base.OnClosed(e);
+    }
+
+    private void StopLocalServer()
+    {
+        var process = Interlocked.Exchange(ref _localServerProcess, null);
+        if (process is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit(3000);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // O servidor já pode ter encerrado durante o fechamento da janela.
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // O processo pode ter terminado entre a leitura e o encerramento.
+        }
+        finally
+        {
+            process.Dispose();
+        }
     }
 
     private static HttpClient CreateLocalServerClient()
@@ -800,6 +893,22 @@ public partial class MainWindow : Window
         {
             Timeout = TimeSpan.FromSeconds(2),
         };
+    }
+
+    private static void LogStartupFailure(Exception exception)
+    {
+        try
+        {
+            var logDirectory = Path.Combine(Path.GetTempPath(), "AudioLink-Codex");
+            Directory.CreateDirectory(logDirectory);
+            var logPath = Path.Combine(logDirectory, "audiolink-startup.log");
+            var line = $"{DateTime.UtcNow:O} {exception.GetType().Name}: {exception.Message}{Environment.NewLine}";
+            File.AppendAllText(logPath, line);
+        }
+        catch
+        {
+            // O log de diagnóstico nunca pode impedir o programa de abrir.
+        }
     }
 
     private static Uri ToHttpUri(Uri uri)

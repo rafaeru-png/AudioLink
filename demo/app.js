@@ -27,7 +27,9 @@ const state = {
 function setStatus(message, tone = 'amber') {
   const status = $('#sessionStatus');
   if (!status) return;
-  status.innerHTML = `<span class="status-dot ${tone}"></span>${message}`;
+  const dot = document.createElement('span');
+  dot.className = `status-dot ${['amber', 'blue', 'green', 'red'].includes(tone) ? tone : 'amber'}`;
+  status.replaceChildren(dot, document.createTextNode(String(message)));
 }
 
 function setInfo(message) {
@@ -317,7 +319,15 @@ async function stopAudio() {
 function setTransportStatus(message, tone = 'amber') {
   const target = $('#transportStatus');
   if (!target) return;
-  target.innerHTML = `<span class="status-dot ${tone}"></span><div><strong>${message}</strong><small>Áudio do computador para o celular</small></div>`;
+  const dot = document.createElement('span');
+  dot.className = `status-dot ${['amber', 'blue', 'green', 'red'].includes(tone) ? tone : 'amber'}`;
+  const content = document.createElement('div');
+  const title = document.createElement('strong');
+  title.textContent = String(message);
+  const detail = document.createElement('small');
+  detail.textContent = 'Áudio do computador para o celular';
+  content.append(title, detail);
+  target.replaceChildren(dot, content);
 }
 
 async function enableTransport() {

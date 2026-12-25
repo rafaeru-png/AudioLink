@@ -8,6 +8,7 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachSignaling } from './signaling.mjs';
 import { attachNativeAudio } from './native-audio.mjs';
+import { isLoopbackAddress } from './security.mjs';
 
 const root = resolve(join(fileURLToPath(new URL('.', import.meta.url))));
 const portArgumentIndex = process.argv.indexOf('--port');
@@ -30,6 +31,18 @@ const keyPath = keyArgumentIndex >= 0 ? process.argv[keyArgumentIndex + 1] : pro
 const pairingCode = process.env.AUDIOLINK_PAIRING_CODE || String(randomInt(100000, 1000000));
 const protocol = pfxPath || (certPath && keyPath) ? 'https' : 'http';
 
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error('A porta do AudioLink precisa estar entre 1 e 65535.');
+}
+if (!/^\d{6}$/.test(pairingCode)) {
+  throw new Error('O código de pareamento precisa ter seis dígitos.');
+}
+if (protocol === 'http'
+  && canAdvertiseLan(host)
+  && process.env.AUDIOLINK_ALLOW_INSECURE_LAN !== '1') {
+  throw new Error('O AudioLink exige HTTPS quando o servidor fica acessível pela rede local.');
+}
+
 const contentTypes = new Map([
   ['.html', 'text/html; charset=utf-8'],
   ['.css', 'text/css; charset=utf-8'],
@@ -39,20 +52,45 @@ const contentTypes = new Map([
   ['.svg', 'image/svg+xml'],
 ]);
 
+const publicFiles = new Set([
+  'phone.html',
+  'phone.css',
+  'phone.js',
+  'pcm-worklet.js',
+  'styles.css',
+]);
+const localOnlyFiles = new Set(['index.html', 'app.js', 'dsp.mjs']);
+const securityHeaders = {
+  'Content-Security-Policy': "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' ws: wss:; worker-src 'self' blob:; worklet-src 'self' blob:",
+  'Permissions-Policy': 'camera=(self), microphone=()',
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+};
+
+function writeResponse(response, statusCode, headers = {}) {
+  response.writeHead(statusCode, { ...securityHeaders, ...headers });
+}
+
 const requestHandler = async (request, response) => {
   if (request.method !== 'GET') {
-    response.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
+    writeResponse(response, 405, { 'Content-Type': 'text/plain; charset=utf-8' });
     response.end('Método não permitido');
     return;
   }
 
   try {
-    const requestPath = decodeURIComponent(new URL(request.url, protocol + '://' + request.headers.host).pathname);
+    const requestPath = decodeURIComponent(new URL(request.url || '/', 'http://audiolink.local').pathname);
     if (requestPath === '/api/session') {
+      if (!isLoopbackAddress(request.socket.remoteAddress)) {
+        writeResponse(response, 403, { 'Content-Type': 'text/plain; charset=utf-8' });
+        response.end('Acesso permitido somente no computador que iniciou o AudioLink');
+        return;
+      }
+
       const urls = canAdvertiseLan(host)
         ? getLanAddresses().map((address) => protocol + '://' + address + ':' + port + '/phone?code=' + pairingCode)
         : [];
-      response.writeHead(200, {
+      writeResponse(response, 200, {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store',
       });
@@ -69,6 +107,13 @@ const requestHandler = async (request, response) => {
       return;
     }
 
+    if ((requestPath === '/' || requestPath === '/index.html')
+      && !isLoopbackAddress(request.socket.remoteAddress)) {
+      writeResponse(response, 403, { 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end('A página do computador só pode ser aberta no próprio computador');
+      return;
+    }
+
     const relativePath = requestPath === '/'
       ? 'index.html'
       : requestPath === '/phone'
@@ -78,21 +123,31 @@ const requestHandler = async (request, response) => {
     const rootPrefix = root + (process.platform === 'win32' ? '\\' : '/');
 
     if (filePath !== root && !filePath.startsWith(rootPrefix)) {
-      response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+      writeResponse(response, 403, { 'Content-Type': 'text/plain; charset=utf-8' });
       response.end('Acesso negado');
       return;
     }
 
+    const fileName = filePath.slice(rootPrefix.length);
+    if (!publicFiles.has(fileName)
+      && !(isLoopbackAddress(request.socket.remoteAddress) && localOnlyFiles.has(fileName))) {
+      writeResponse(response, 404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end('Arquivo não encontrado');
+      return;
+    }
+
     const body = await readFile(filePath);
-    response.writeHead(200, {
+    writeResponse(response, 200, {
       'Content-Type': contentTypes.get(extname(filePath).toLowerCase()) || 'application/octet-stream',
       'Cache-Control': 'no-store',
     });
     response.end(body);
   } catch (error) {
-    const status = error?.code === 'ENOENT' ? 404 : 500;
-    response.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
-    response.end(status === 404 ? 'Arquivo não encontrado' : 'Erro ao servir o AudioLink');
+    const status = error instanceof URIError ? 400 : error?.code === 'ENOENT' ? 404 : 500;
+    writeResponse(response, status, { 'Content-Type': 'text/plain; charset=utf-8' });
+    response.end(status === 400
+      ? 'Endereço inválido'
+      : status === 404 ? 'Arquivo não encontrado' : 'Erro ao servir o AudioLink');
   }
 };
 

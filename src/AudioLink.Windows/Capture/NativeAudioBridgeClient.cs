@@ -46,6 +46,10 @@ public sealed class NativeAudioBridgeClient : IAsyncDisposable
         {
             throw new ArgumentOutOfRangeException(nameof(sampleRate), "O formato PCM precisa ser positivo.");
         }
+        if (!IsLoopback(serverBaseUri.Host))
+        {
+            throw new InvalidOperationException("A ponte de áudio só pode usar o servidor local do próprio computador.");
+        }
 
         var endpoint = CreateEndpoint(serverBaseUri);
         var socket = new ClientWebSocket();

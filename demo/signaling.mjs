@@ -1,10 +1,30 @@
 import { createHash } from 'node:crypto';
+import {
+  ALLOWED_CONTROL_ACTIONS,
+  ALLOWED_SIGNAL_KINDS,
+  createPairingGuard,
+  isSameOriginRequest,
+  matchesPairingCode,
+} from './security.mjs';
 
 const WEBSOCKET_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_MESSAGE_BYTES = 256 * 1024;
 
+function remoteAddress(request) {
+  return request.socket.remoteAddress || 'unknown';
+}
+
+function rejectUpgrade(socket, status, reason) {
+  socket.end(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\n\r\n`);
+}
+
+function isPayloadObject(payload) {
+  return payload === null || (typeof payload === 'object' && !Array.isArray(payload));
+}
+
 export function attachSignaling(server, { pairingCode }) {
   const clients = new Map();
+  const pairingGuard = createPairingGuard();
 
   server.on('upgrade', (request, socket) => {
     const url = new URL(request.url || '/', 'http://audiolink.local');
@@ -14,10 +34,20 @@ export function attachSignaling(server, { pairingCode }) {
 
     const role = url.searchParams.get('role');
     const code = url.searchParams.get('code');
-    if (!['pc', 'phone'].includes(role) || code !== pairingCode) {
-      socket.end('HTTP/1.1 401 Unauthorized\r\n\r\n');
+    const address = remoteAddress(request);
+    if (pairingGuard.isBlocked(address)) {
+      rejectUpgrade(socket, 429, 'Too Many Requests');
       return;
     }
+
+    if (!['pc', 'phone'].includes(role)
+      || !isSameOriginRequest(request)
+      || !matchesPairingCode(code, pairingCode)) {
+      pairingGuard.registerFailure(address);
+      rejectUpgrade(socket, 401, 'Unauthorized');
+      return;
+    }
+    pairingGuard.clear(address);
 
     const existing = clients.get(role);
     existing?.close(4001, 'Outra sessão substituiu esta conexão');
@@ -54,7 +84,9 @@ export function attachSignaling(server, { pairingCode }) {
       const other = clients.get(role === 'pc' ? 'phone' : 'pc');
       if (!other) return;
 
-      if (message?.type === 'signal' && typeof message.kind === 'string') {
+      if (message?.type === 'signal'
+        && ALLOWED_SIGNAL_KINDS.has(message.kind)
+        && isPayloadObject(message.payload)) {
         other.sendJson({
           type: 'signal',
           from: role,
@@ -64,7 +96,8 @@ export function attachSignaling(server, { pairingCode }) {
         return;
       }
 
-      if (message?.type === 'control' && typeof message.action === 'string') {
+      if (message?.type === 'control'
+        && ALLOWED_CONTROL_ACTIONS.has(message.action)) {
         other.sendJson({
           type: 'control',
           from: role,
@@ -176,7 +209,7 @@ class JsonWebSocketPeer {
       let payloadLength = second & 0x7f;
       let offset = 2;
 
-      if ((first & 0x80) === 0) {
+      if ((first & 0x80) === 0 || (first & 0x70) !== 0 || !masked) {
         this.close(1002, 'Fragmentação não suportada nesta etapa');
         return;
       }
@@ -194,6 +227,12 @@ class JsonWebSocketPeer {
         }
         payloadLength = Number(extendedLength);
         offset += 8;
+      }
+
+      if (![0x1, 0x2, 0x8, 0x9, 0xA].includes(opcode)
+        || (opcode >= 0x8 && payloadLength > 125)) {
+        this.close(1002, 'Tipo de quadro WebSocket invÃ¡lido');
+        return;
       }
 
       const maskOffset = masked ? 4 : 0;
@@ -244,7 +283,11 @@ class JsonWebSocketPeer {
       header[1] = 127;
       header.writeBigUInt64BE(BigInt(length), 2);
     }
-    this.socket.write(Buffer.concat([header, payload]));
+    const canContinue = this.socket.write(Buffer.concat([header, payload]));
+    if (!canContinue && opcode === 0x2) {
+      this.close(1013, 'ConexÃ£o lenta');
+    }
+    return canContinue;
   }
 
   sendBinary(payload) {
