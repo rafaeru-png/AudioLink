@@ -1,0 +1,845 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net.Http;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using AudioLink.Audio.Mixing;
+using AudioLink.Windows.Capture;
+
+namespace AudioLink.Desktop;
+
+public partial class MainWindow : Window
+{
+    private readonly DispatcherTimer _timer;
+    private readonly HttpClient _localServerClient = CreateLocalServerClient();
+    private readonly SemaphoreSlim _localServerGate = new(1, 1);
+    private CancellationTokenSource? _audioProcessingCts;
+    private Task? _audioProcessingTask;
+    private WasapiCaptureSource? _systemCapture;
+    private WasapiCaptureSource? _inputCapture;
+    private NativeAudioBridgeClient? _nativeBridge;
+    private NativeCaptureMixer? _nativeMixer;
+    private bool _includeInput;
+    private bool _loadingInputDevices;
+    private bool _ignoringModeChange;
+    private float _lastSystemPeak;
+    private float _lastInputPeak;
+    private float _lastOutputPeak;
+    private float _masterGain = 1f;
+    private double _systemPeakHold;
+    private double _inputPeakHold;
+    private double _outputPeakHold;
+    private double _systemMeterVisual;
+    private double _inputMeterVisual;
+    private double _outputMeterVisual;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        Volatile.Write(ref _masterGain, (float)(MasterSlider.Value / 100d));
+        NativeServerUrlTextBox.Text = Environment.GetEnvironmentVariable("AUDIOLINK_SERVER_URL")
+            ?? NativeServerUrlTextBox.Text;
+
+        LoadInputDevices();
+        UpdateModeVisuals();
+        _ = RefreshConnectionInfoAsync();
+
+        _timer = new DispatcherTimer(DispatcherPriority.Render)
+        {
+            Interval = TimeSpan.FromMilliseconds(16),
+        };
+        _timer.Tick += (_, _) => RefreshLevels();
+        _timer.Start();
+    }
+
+    private void NativeCaptureButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_systemCapture?.IsRunning == true)
+        {
+            StopNativeCapture();
+            SetIdleState();
+            return;
+        }
+
+        try
+        {
+            StartNativeCapture();
+        }
+        catch (Exception exception)
+        {
+            StopNativeCapture();
+            SetErrorState("Não foi possível iniciar o áudio", exception.Message);
+        }
+    }
+
+    private void StartNativeCapture()
+    {
+        StopNativeCapture();
+
+        _includeInput = ComputerAndInputRadio.IsChecked == true;
+        _systemCapture = WasapiCaptureSource.CreateSystemLoopback();
+        _systemCapture.CaptureFaulted += Capture_Faulted;
+        _systemCapture.Start();
+
+        var format = _systemCapture.Format
+            ?? throw new InvalidOperationException("O som do computador não informou um formato válido.");
+        _nativeMixer = new NativeCaptureMixer(format.SampleRate, format.Channels)
+        {
+            IncludeInput = _includeInput,
+        };
+
+        if (_includeInput)
+        {
+            StartInputCapture();
+        }
+
+        NativeCaptureButton.Content = "Parar áudio";
+        NativeCaptureButton.Background = new SolidColorBrush(Color.FromRgb(190, 66, 89));
+        NativeCaptureButton.BorderBrush = new SolidColorBrush(Color.FromRgb(255, 126, 145));
+        StatusText.Text = "Áudio ativo";
+        StatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(47, 227, 122));
+        NativeCaptureText.Text = _includeInput
+            ? "O som do computador e a entrada escolhida estão ativos."
+            : "O som do computador está ativo.";
+        ConnectionText.Text = "Áudio pronto. Abra o link no celular.";
+        UpdateModeVisuals();
+        StartAudioProcessing(_systemCapture, _nativeMixer);
+        _ = RefreshConnectionInfoAsync();
+        _ = ConnectNativeBridgeAsync(_systemCapture);
+    }
+
+    private void RefreshConnectionButton_Click(object sender, RoutedEventArgs e)
+    {
+        _ = RefreshConnectionInfoAsync();
+    }
+
+    private async void CopyPhoneLinkButton_Click(object sender, RoutedEventArgs e)
+    {
+        var phoneUrl = PhoneUrlTextBox.Text.Trim();
+        if (!Uri.TryCreate(phoneUrl, UriKind.Absolute, out _))
+        {
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(phoneUrl);
+            var previousLabel = CopyPhoneLinkButton.Content;
+            CopyPhoneLinkButton.Content = "Copiado!";
+            await Task.Delay(1500);
+            if (IsVisible)
+            {
+                CopyPhoneLinkButton.Content = previousLabel;
+            }
+        }
+        catch
+        {
+            // A URL continua visível para cópia manual caso o clipboard esteja ocupado.
+        }
+    }
+
+    private async Task RefreshConnectionInfoAsync()
+    {
+        try
+        {
+            if (!Uri.TryCreate(NativeServerUrlTextBox.Text.Trim(), UriKind.Absolute, out var configuredUri))
+            {
+                throw new UriFormatException("Confira o endereço interno do AudioLink.");
+            }
+
+            await EnsureLocalServerAsync(configuredUri);
+            var serverUri = ToHttpUri(configuredUri);
+            var sessionUri = new Uri(serverUri, "api/session");
+            using var response = await _localServerClient.GetAsync(sessionUri).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            var session = JsonSerializer.Deserialize<TransportSession>(json, new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true,
+            });
+            var phoneUrl = session?.PhoneUrls?.FirstOrDefault(url => Uri.TryCreate(url, UriKind.Absolute, out _));
+            if (string.IsNullOrWhiteSpace(phoneUrl))
+            {
+                throw new InvalidOperationException("O servidor não encontrou um endereço de rede para o celular.");
+            }
+
+            await Dispatcher.InvokeAsync(() =>
+            {
+                PairingCodeText.Text = session?.PairingCode ?? "indisponível";
+                PhoneUrlTextBox.Text = phoneUrl;
+                CopyPhoneLinkButton.IsEnabled = true;
+                if (_systemCapture?.IsRunning != true)
+                {
+                    ConnectionText.Text = "Link pronto. Abra-o no celular quando quiser conectar.";
+                }
+            });
+        }
+        catch
+        {
+            await Dispatcher.InvokeAsync(() =>
+            {
+                PairingCodeText.Text = "indisponível";
+                PhoneUrlTextBox.Text = "Inicie o servidor local para gerar o link";
+                CopyPhoneLinkButton.IsEnabled = false;
+                if (_systemCapture?.IsRunning != true)
+                {
+                    ConnectionText.Text = "Não foi possível preparar o link. Clique em Atualizar para tentar novamente.";
+                }
+            });
+        }
+    }
+
+    private async Task EnsureLocalServerAsync(Uri configuredUri)
+    {
+        await _localServerGate.WaitAsync();
+        try
+        {
+            if (await IsLocalServerReadyAsync(configuredUri))
+            {
+                return;
+            }
+
+            if (!IsLoopbackHost(configuredUri.Host)
+                || !string.Equals(configuredUri.Scheme, "https", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("O servidor local não está disponível para iniciar automaticamente.");
+            }
+
+            var projectRoot = FindProjectRoot();
+            if (projectRoot is null)
+            {
+                throw new InvalidOperationException("Não encontrei o servidor local do AudioLink nesta instalação.");
+            }
+
+            StartLocalServer(projectRoot, configuredUri);
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(300);
+                if (await IsLocalServerReadyAsync(configuredUri))
+                {
+                    return;
+                }
+            }
+
+            throw new InvalidOperationException("O servidor local não respondeu a tempo.");
+        }
+        finally
+        {
+            _localServerGate.Release();
+        }
+    }
+
+    private async Task<bool> IsLocalServerReadyAsync(Uri configuredUri)
+    {
+        try
+        {
+            var serverUri = ToHttpUri(configuredUri);
+            using var response = await _localServerClient.GetAsync(new Uri(serverUri, "api/session"));
+            return response.IsSuccessStatusCode;
+        }
+        catch (HttpRequestException)
+        {
+            return false;
+        }
+        catch (TaskCanceledException)
+        {
+            return false;
+        }
+    }
+
+    private static string? FindProjectRoot()
+    {
+        var configuredRoot = Environment.GetEnvironmentVariable("AUDIOLINK_PROJECT_ROOT");
+        if (!string.IsNullOrWhiteSpace(configuredRoot)
+            && File.Exists(Path.Combine(configuredRoot, "demo", "server.mjs"))
+            && File.Exists(Path.Combine(configuredRoot, "scripts", "start-demo.ps1")))
+        {
+            return configuredRoot;
+        }
+
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "demo", "server.mjs"))
+                && File.Exists(Path.Combine(directory.FullName, "scripts", "start-demo.ps1")))
+            {
+                return directory.FullName;
+            }
+
+            directory = directory.Parent;
+        }
+
+        return null;
+    }
+
+    private static void StartLocalServer(string projectRoot, Uri configuredUri)
+    {
+        var port = configuredUri.IsDefaultPort ? 4179 : configuredUri.Port;
+        var scriptPath = Path.Combine(projectRoot, "scripts", "start-demo.ps1");
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            WorkingDirectory = projectRoot,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
+        };
+        startInfo.ArgumentList.Add("-NoProfile");
+        startInfo.ArgumentList.Add("-ExecutionPolicy");
+        startInfo.ArgumentList.Add("Bypass");
+        startInfo.ArgumentList.Add("-File");
+        startInfo.ArgumentList.Add(scriptPath);
+        startInfo.ArgumentList.Add("-Port");
+        startInfo.ArgumentList.Add(port.ToString());
+        startInfo.ArgumentList.Add("-BindAddress");
+        startInfo.ArgumentList.Add("0.0.0.0");
+        startInfo.ArgumentList.Add("-Https");
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Não foi possível iniciar o servidor local do AudioLink.");
+    }
+
+    private void StartInputCapture()
+    {
+        if (_inputCapture?.IsRunning == true)
+        {
+            return;
+        }
+
+        var device = InputDeviceComboBox.SelectedItem as WasapiDeviceInfo;
+        if (device is null)
+        {
+            throw new InvalidOperationException("Nenhum microfone ou interface foi encontrado.");
+        }
+
+        var capture = WasapiCaptureSource.CreateInput(device.Id, "physical-input");
+        capture.CaptureFaulted += Capture_Faulted;
+        try
+        {
+            capture.Start();
+            _inputCapture = capture;
+        }
+        catch
+        {
+            capture.CaptureFaulted -= Capture_Faulted;
+            capture.Dispose();
+            throw;
+        }
+    }
+
+    private void StopInputCapture()
+    {
+        if (_inputCapture is null)
+        {
+            _nativeMixer?.ClearInput();
+            return;
+        }
+
+        _inputCapture.CaptureFaulted -= Capture_Faulted;
+        _inputCapture.Dispose();
+        _inputCapture = null;
+        _nativeMixer?.ClearInput();
+        _lastInputPeak = 0f;
+    }
+
+    private void CaptureMode_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_ignoringModeChange || ComputerAndInputRadio is null || InputDevicePanel is null)
+        {
+            return;
+        }
+
+        _includeInput = ComputerAndInputRadio.IsChecked == true;
+        UpdateModeVisuals();
+
+        if (_systemCapture?.IsRunning == true)
+        {
+            try
+            {
+                ApplyCaptureMode();
+                _ = SendCaptureModeToBrowserAsync();
+            }
+            catch (Exception exception)
+            {
+                SetComputerOnlyMode();
+                _ = SendCaptureModeToBrowserAsync();
+                SetErrorState("A entrada não pôde ser ativada", exception.Message);
+            }
+        }
+    }
+
+    private void ApplyCaptureMode()
+    {
+        if (_nativeMixer is null)
+        {
+            return;
+        }
+
+        if (_includeInput)
+        {
+            StartInputCapture();
+        }
+        else
+        {
+            StopInputCapture();
+        }
+
+        _nativeMixer.IncludeInput = _includeInput;
+        NativeCaptureText.Text = _includeInput
+            ? "O som do computador e a entrada escolhida estão ativos."
+            : "O som do computador está ativo.";
+    }
+
+    private void InputDeviceComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingInputDevices || !_includeInput || _systemCapture?.IsRunning != true)
+        {
+            return;
+        }
+
+        try
+        {
+            StopInputCapture();
+            StartInputCapture();
+            NativeCaptureText.Text = "A nova entrada foi ativada junto ao som do computador.";
+        }
+        catch (Exception exception)
+        {
+            SetErrorState("Não foi possível usar esta entrada", exception.Message);
+        }
+    }
+
+    private void RefreshInputButton_Click(object sender, RoutedEventArgs e)
+    {
+        var selectedId = (InputDeviceComboBox.SelectedItem as WasapiDeviceInfo)?.Id;
+        LoadInputDevices(selectedId);
+    }
+
+    private void LoadInputDevices(string? preferredId = null)
+    {
+        _loadingInputDevices = true;
+        try
+        {
+            var devices = WasapiDeviceCatalog.EnumerateInputs();
+            InputDeviceComboBox.ItemsSource = devices;
+            var selected = devices.FirstOrDefault(device => string.Equals(device.Id, preferredId, StringComparison.OrdinalIgnoreCase))
+                ?? devices.FirstOrDefault(device => device.IsDefault)
+                ?? devices.FirstOrDefault();
+            InputDeviceComboBox.SelectedItem = selected;
+            InputDeviceComboBox.IsEnabled = devices.Count > 0;
+            RefreshInputButton.IsEnabled = true;
+        }
+        catch
+        {
+            InputDeviceComboBox.ItemsSource = Array.Empty<WasapiDeviceInfo>();
+            InputDeviceComboBox.IsEnabled = false;
+            NativeCaptureText.Text = "Nenhum microfone ou interface disponível neste computador.";
+            FooterText.Text = "Não foi possível listar as entradas de áudio.";
+        }
+        finally
+        {
+            _loadingInputDevices = false;
+        }
+    }
+
+    private void RefreshLevels()
+    {
+        var systemPeak = Volatile.Read(ref _lastSystemPeak);
+        var inputPeak = Volatile.Read(ref _lastInputPeak);
+        var outputPeak = Volatile.Read(ref _lastOutputPeak);
+        var includeInput = _includeInput;
+
+        UpdateMeterVisual(SystemMeter, SystemMeterFill, SystemPeakMarker, systemPeak, ref _systemMeterVisual, ref _systemPeakHold);
+        UpdateMeterVisual(InputMeter, InputMeterFill, InputPeakMarker, includeInput ? inputPeak : 0f, ref _inputMeterVisual, ref _inputPeakHold);
+        UpdateMeterVisual(OutputMeter, OutputMeterFill, OutputPeakMarker, outputPeak, ref _outputMeterVisual, ref _outputPeakHold);
+
+        SetTextIfChanged(SystemLevelText, FormatLevel(systemPeak));
+        SetTextIfChanged(InputLevelText, includeInput ? FormatLevel(inputPeak) : "Não incluído");
+        SetTextIfChanged(OutputLevelText, FormatLevel(outputPeak));
+        SetTextIfChanged(OutputSignalText, outputPeak <= 0.00001f ? "sem sinal" : "sinal recebido");
+        SetTextIfChanged(MeterStatusText, _systemCapture?.IsRunning == true
+            ? (outputPeak <= 0.00001f ? "sem sinal" : "ao vivo")
+            : "parado");
+
+        if (_systemCapture?.IsRunning == true && _nativeBridge is not null)
+        {
+            SetTextIfChanged(ConnectionText, _nativeBridge.IsConnected
+                ? "Áudio ativo. Abra o link no celular."
+                : "Áudio ativo. Aguardando o celular.");
+        }
+    }
+
+    private void StartAudioProcessing(WasapiCaptureSource capture, NativeCaptureMixer mixer)
+    {
+        var cancellation = new CancellationTokenSource();
+        _audioProcessingCts = cancellation;
+        _audioProcessingTask = Task.Run(
+            () => ProcessAudioLoopAsync(capture, mixer, cancellation.Token),
+            CancellationToken.None);
+    }
+
+    private async Task ProcessAudioLoopAsync(
+        WasapiCaptureSource systemCapture,
+        NativeCaptureMixer mixer,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                var processedFrame = false;
+
+                var inputCapture = Volatile.Read(ref _inputCapture);
+                while (inputCapture?.TryRead(out var inputFrame) == true && inputFrame is not null)
+                {
+                    Volatile.Write(ref _lastInputPeak, AudioMeter.Measure(inputFrame.Samples).Peak);
+                    mixer.AddInput(inputFrame);
+                    processedFrame = true;
+                }
+
+                while (systemCapture.TryRead(out var computerFrame) && computerFrame is not null)
+                {
+                    Volatile.Write(ref _lastSystemPeak, AudioMeter.Measure(computerFrame.Samples).Peak);
+                    var mixedFrame = mixer.Mix(computerFrame, Volatile.Read(ref _masterGain));
+                    Volatile.Write(ref _lastOutputPeak, AudioMeter.Measure(mixedFrame.Samples).Peak);
+                    Volatile.Read(ref _nativeBridge)?.TryEnqueue(mixedFrame);
+                    processedFrame = true;
+                }
+
+                if (!processedFrame)
+                {
+                    await Task.Delay(2, cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            _ = Dispatcher.BeginInvoke(() => SetErrorState("O áudio foi interrompido", exception.Message));
+        }
+    }
+
+    private void StopAudioProcessing()
+    {
+        var cancellation = Interlocked.Exchange(ref _audioProcessingCts, null);
+        var processingTask = Interlocked.Exchange(ref _audioProcessingTask, null);
+        cancellation?.Cancel();
+
+        if (processingTask is not null)
+        {
+            try
+            {
+                processingTask.GetAwaiter().GetResult();
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+
+        cancellation?.Dispose();
+    }
+
+    private static void SetTextIfChanged(TextBlock textBlock, string value)
+    {
+        if (!string.Equals(textBlock.Text, value, StringComparison.Ordinal))
+        {
+            textBlock.Text = value;
+        }
+    }
+
+    private void Meter_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateMeterVisuals();
+    }
+
+    private void UpdateMeterVisuals()
+    {
+        UpdateMeterVisual(SystemMeter, SystemMeterFill, SystemPeakMarker, Volatile.Read(ref _lastSystemPeak), ref _systemMeterVisual, ref _systemPeakHold);
+        UpdateMeterVisual(InputMeter, InputMeterFill, InputPeakMarker, _includeInput ? Volatile.Read(ref _lastInputPeak) : 0f, ref _inputMeterVisual, ref _inputPeakHold);
+        UpdateMeterVisual(OutputMeter, OutputMeterFill, OutputPeakMarker, Volatile.Read(ref _lastOutputPeak), ref _outputMeterVisual, ref _outputPeakHold);
+    }
+
+    private static void UpdateMeterVisual(
+        Grid track,
+        Border fill,
+        Border peakMarker,
+        float peak,
+        ref double visualPercent,
+        ref double peakHold)
+    {
+        var targetPercent = ToVisualPercent(peak);
+        visualPercent += (targetPercent - visualPercent) * 0.45d;
+        if (Math.Abs(targetPercent - visualPercent) < 0.1d)
+        {
+            visualPercent = targetPercent;
+        }
+
+        peakHold = targetPercent >= peakHold
+            ? targetPercent
+            : Math.Max(targetPercent, peakHold - 0.42d);
+
+        var innerWidth = Math.Max(0d, track.ActualWidth - 4d);
+        fill.Width = innerWidth * visualPercent / 100d;
+
+        if (track.ActualWidth <= peakMarker.Width || peakHold <= 0.1d)
+        {
+            peakMarker.Visibility = Visibility.Hidden;
+            return;
+        }
+
+        peakMarker.Visibility = Visibility.Visible;
+        var maxLeft = Math.Max(0d, track.ActualWidth - peakMarker.Width);
+        var markerLeft = Math.Clamp(2d + innerWidth * peakHold / 100d, 0d, maxLeft);
+        Canvas.SetLeft(peakMarker, markerLeft);
+    }
+
+    private async Task ConnectNativeBridgeAsync(WasapiCaptureSource capture)
+    {
+        try
+        {
+            var format = capture.Format
+                ?? throw new InvalidOperationException("O som do computador ainda não está pronto.");
+            if (!Uri.TryCreate(NativeServerUrlTextBox.Text.Trim(), UriKind.Absolute, out var serverUri))
+            {
+                throw new UriFormatException("Confira o endereço do AudioLink.");
+            }
+
+            await EnsureLocalServerAsync(serverUri);
+            var bridge = new NativeAudioBridgeClient();
+            bridge.Faulted += NativeBridge_Faulted;
+            bridge.ControlReceived += NativeBridge_ControlReceived;
+            await bridge.ConnectAsync(serverUri, capture.SourceId, format.SampleRate, format.Channels);
+
+            if (!ReferenceEquals(_systemCapture, capture) || !capture.IsRunning)
+            {
+                bridge.Faulted -= NativeBridge_Faulted;
+                bridge.ControlReceived -= NativeBridge_ControlReceived;
+                await bridge.DisposeAsync();
+                return;
+            }
+
+            _nativeBridge = bridge;
+            await bridge.SendCaptureModeAsync(_includeInput ? "computer-mic" : "computer");
+            NativeCaptureText.Text = "Áudio pronto para o celular.";
+        }
+        catch
+        {
+            NativeCaptureText.Text = "Áudio ativo. Conecte o celular pelo link acima.";
+            ConnectionText.Text = "Não foi possível preparar a conexão. Clique em Atualizar e tente novamente.";
+        }
+    }
+
+    private void NativeBridge_ControlReceived(object? sender, NativeCaptureControl control)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            var includeInput = control.Mode == "computer-mic";
+            _ignoringModeChange = true;
+            ComputerOnlyRadio.IsChecked = !includeInput;
+            ComputerAndInputRadio.IsChecked = includeInput;
+            _ignoringModeChange = false;
+            _includeInput = includeInput;
+            UpdateModeVisuals();
+
+            if (_systemCapture?.IsRunning == true)
+            {
+                try
+                {
+                    ApplyCaptureMode();
+                }
+                catch (Exception exception)
+                {
+                    SetComputerOnlyMode();
+                    _ = SendCaptureModeToBrowserAsync();
+                    SetErrorState("A entrada não pôde ser ativada", exception.Message);
+                }
+            }
+        });
+    }
+
+    private async Task SendCaptureModeToBrowserAsync()
+    {
+        if (_nativeBridge is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _nativeBridge.SendCaptureModeAsync(_includeInput ? "computer-mic" : "computer");
+        }
+        catch
+        {
+            // A conexão pode estar fechando enquanto o usuário troca a opção.
+        }
+    }
+
+    private void Capture_Faulted(object? sender, Exception exception)
+    {
+        Dispatcher.BeginInvoke(() => SetErrorState("O áudio foi interrompido", exception.Message));
+    }
+
+    private void NativeBridge_Faulted(object? sender, Exception exception)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            NativeCaptureText.Text = "Áudio ativo, mas a conexão com o celular foi encerrada.";
+            ConnectionText.Text = "Abra novamente o link no celular para reconectar.";
+        });
+    }
+
+    private void MasterSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        Volatile.Write(ref _masterGain, (float)(e.NewValue / 100d));
+        if (MasterValueText is not null)
+        {
+            MasterValueText.Text = $"{e.NewValue:0}%";
+        }
+    }
+
+    private void UpdateModeVisuals()
+    {
+        InputDevicePanel.Visibility = _includeInput ? Visibility.Visible : Visibility.Collapsed;
+        FooterText.Text = _includeInput
+            ? "O som do computador e a entrada escolhida serão enviados juntos."
+            : "O som do computador será enviado pela rede local.";
+        InputLevelText.Text = _includeInput ? FormatLevel(_lastInputPeak) : "Não incluído";
+        if (_nativeMixer is not null)
+        {
+            _nativeMixer.IncludeInput = _includeInput;
+        }
+    }
+
+    private void SetComputerOnlyMode()
+    {
+        _ignoringModeChange = true;
+        ComputerOnlyRadio.IsChecked = true;
+        ComputerAndInputRadio.IsChecked = false;
+        _ignoringModeChange = false;
+        _includeInput = false;
+        UpdateModeVisuals();
+        _nativeMixer?.ClearInput();
+        StopInputCapture();
+    }
+
+    private void SetIdleState()
+    {
+        NativeCaptureButton.Content = "Iniciar áudio";
+        NativeCaptureButton.Background = new SolidColorBrush(Color.FromRgb(45, 131, 255));
+        NativeCaptureButton.BorderBrush = new SolidColorBrush(Color.FromRgb(105, 167, 255));
+        StatusText.Text = "Pronto para começar";
+        StatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(255, 194, 71));
+        NativeCaptureText.Text = "O áudio está parado.";
+        ConnectionText.Text = "Abra o link no celular quando quiser conectar.";
+        _lastSystemPeak = 0f;
+        _lastInputPeak = 0f;
+        _lastOutputPeak = 0f;
+        _systemPeakHold = 0d;
+        _inputPeakHold = 0d;
+        _outputPeakHold = 0d;
+        _systemMeterVisual = 0d;
+        _inputMeterVisual = 0d;
+        _outputMeterVisual = 0d;
+        UpdateMeterVisuals();
+    }
+
+    private void SetErrorState(string title, string detail)
+    {
+        StatusText.Text = title;
+        StatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(255, 83, 100));
+        NativeCaptureText.Text = $"{title}: {detail}";
+    }
+
+    private void StopNativeCapture()
+    {
+        StopAudioProcessing();
+
+        var bridge = _nativeBridge;
+        _nativeBridge = null;
+        if (bridge is not null)
+        {
+            bridge.Faulted -= NativeBridge_Faulted;
+            bridge.ControlReceived -= NativeBridge_ControlReceived;
+            _ = bridge.DisposeAsync().AsTask();
+        }
+
+        StopInputCapture();
+
+        if (_systemCapture is not null)
+        {
+            _systemCapture.CaptureFaulted -= Capture_Faulted;
+            _systemCapture.Dispose();
+            _systemCapture = null;
+        }
+
+        _nativeMixer = null;
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _timer.Stop();
+        StopNativeCapture();
+        _localServerClient.Dispose();
+        base.OnClosed(e);
+    }
+
+    private static HttpClient CreateLocalServerClient()
+    {
+        var handler = new HttpClientHandler
+        {
+            ServerCertificateCustomValidationCallback = static (request, _, _, _) =>
+                IsLoopbackHost(request.RequestUri?.Host),
+        };
+        return new HttpClient(handler)
+        {
+            Timeout = TimeSpan.FromSeconds(2),
+        };
+    }
+
+    private static Uri ToHttpUri(Uri uri)
+    {
+        var scheme = uri.Scheme switch
+        {
+            "http" => "http",
+            "https" => "https",
+            "ws" => "http",
+            "wss" => "https",
+            _ => throw new ArgumentException("O endereço do servidor precisa usar http ou https.", nameof(uri)),
+        };
+
+        return new UriBuilder(uri)
+        {
+            Scheme = scheme,
+            Path = uri.AbsolutePath.TrimEnd('/') + "/",
+            Query = string.Empty,
+        }.Uri;
+    }
+
+    private static bool IsLoopbackHost(string? host) =>
+        string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(host, "127.0.0.1", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(host, "::1", StringComparison.OrdinalIgnoreCase);
+
+    private sealed record TransportSession(string? PairingCode, string[]? PhoneUrls);
+
+    private static double ToVisualPercent(float peak)
+    {
+        return AudioMeter.Measure(new[] { peak }).VisualPercent;
+    }
+
+    private static string FormatLevel(float peak)
+    {
+        if (peak <= 0.00001f)
+        {
+            return "Aguardando áudio";
+        }
+
+        return peak >= 0.95f ? "Nível alto" : "Áudio recebido";
+    }
+}

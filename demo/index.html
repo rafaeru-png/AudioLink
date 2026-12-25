@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#080b14" />
+    <title>AudioLink — áudio para o celular</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Navegação do AudioLink">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+          <div>
+            <div class="brand-name">AudioLink</div>
+            <div class="brand-subtitle">som do PC no celular</div>
+          </div>
+        </div>
+
+        <nav class="nav-list">
+          <button class="nav-item active" data-view="audio" type="button"><span class="nav-icon">◈</span><span>Áudio</span></button>
+          <button class="nav-item" data-view="phone" type="button"><span class="nav-icon">⌁</span><span>Celular</span></button>
+          <button class="nav-item" data-view="about" type="button"><span class="nav-icon">ⓘ</span><span>Como funciona</span></button>
+        </nav>
+
+        <div class="sidebar-note">
+          <span class="status-dot blue"></span>
+          <div><strong>Rede local</strong><small>O áudio fica dentro da sua rede.</small></div>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <div class="preview-notice"><strong>Prévia técnica</strong><span>Para o uso normal, abra o programa AudioLink no Windows. Ele já prepara o servidor e mostra o link do celular; esta página não é necessária.</span></div>
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">AUDIO LINK</p>
+            <h1>Áudio para o celular</h1>
+            <p class="topbar-subtitle">Escolha o som da gravação e conecte a câmera.</p>
+          </div>
+          <div class="topbar-actions">
+            <span class="status-pill" id="sessionStatus"><span class="status-dot amber"></span>Pronto para começar</span>
+            <button class="button primary" id="startAudio" type="button">Iniciar áudio</button>
+          </div>
+        </header>
+
+        <section class="view active" id="view-audio" aria-label="Escolha do áudio">
+          <div class="hero-card">
+            <div class="hero-icon">♪</div>
+            <div><strong>O computador envia o som. O celular grava.</strong><span>O AudioLink reúne tudo que está saindo do PC e envia pela rede local, sem pedir para escolher uma aba ou aplicativo.</span></div>
+          </div>
+
+          <div class="audio-layout">
+            <section class="panel choice-panel">
+              <div class="panel-heading">
+                <div><p class="eyebrow">1 · ÁUDIO DA GRAVAÇÃO</p><h2>O que você quer enviar?</h2></div>
+              </div>
+              <p class="panel-help">Escolha uma opção. A alteração também pode ser feita depois que o áudio estiver ativo.</p>
+
+              <div class="mode-list">
+                <button class="mode-card selected" id="modeComputer" data-mode="computer" type="button">
+                  <span class="mode-icon">▣</span><span><strong>Som do computador</strong><small>Músicas, vídeos e aplicativos que estiverem tocando no PC.</small></span><span class="mode-check">✓</span>
+                </button>
+                <button class="mode-card" id="modeComputerMic" data-mode="computer-mic" type="button">
+                  <span class="mode-icon purple">♩</span><span><strong>Computador + microfone ou interface</strong><small>Inclui voz, baixo, instrumento ou qualquer entrada ligada ao PC.</small></span><span class="mode-check">✓</span>
+                </button>
+              </div>
+
+              <div class="choice-footnote" id="modeDescription">Somente o som do computador será enviado.</div>
+              <div class="info-box" id="catalogMessage">Para escolher a interface ou o microfone, use a janela AudioLink no computador.</div>
+            </section>
+
+            <section class="panel level-panel">
+              <div class="panel-heading"><div><p class="eyebrow">2 · NÍVEL</p><h2>Áudio chegando</h2></div><span class="live-badge" id="audioBadge">parado</span></div>
+              <div class="big-meter"><div class="meter-fill" id="masterMeterFill"></div></div>
+              <div class="level-reading"><strong id="masterLevel">Aguardando áudio</strong><span id="masterDb">—</span></div>
+              <div class="level-hint">O medidor sobe quando músicas, vídeos ou sua entrada estiverem tocando.</div>
+
+              <label class="range-label" for="masterSlider"><span>Volume enviado</span><strong id="masterValue">100%</strong></label>
+              <input class="range" id="masterSlider" type="range" min="0" max="150" value="100" step="1" />
+              <button class="monitor-button" id="monitorButton" type="button"><span class="monitor-led"></span><span>Ouvir também no computador</span><strong id="monitorValue">desligado</strong></button>
+            </section>
+          </div>
+
+          <section class="panel next-panel">
+            <div class="next-step"><span class="step-number">3</span><div><p class="eyebrow">CELULAR</p><h2>Quando o áudio estiver pronto, conecte o celular</h2><p>Abra a aba “Celular” para ver o código e o link. O celular pede a câmera e controla o botão de gravar.</p></div></div>
+            <button class="button secondary" data-view-jump="phone" type="button">Ver conexão do celular</button>
+          </section>
+        </section>
+
+        <section class="view" id="view-phone" aria-label="Conexão com o celular">
+          <div class="page-card">
+            <p class="eyebrow">CELULAR</p>
+            <h2>Conecte a câmera</h2>
+            <p class="page-intro">Deixe o celular na mesma rede Wi-Fi do computador. Abra o link abaixo no celular, informe o código e autorize a câmera.</p>
+            <div class="transport-status" id="transportStatus"><span class="status-dot amber"></span><div><strong>Aguardando o celular</strong><small>O áudio será enviado quando os dois dispositivos estiverem conectados.</small></div></div>
+            <div class="pairing-card">
+              <div><span class="pairing-label">CÓDIGO</span><strong id="pairingCode">carregando...</strong></div>
+              <div class="pairing-url"><span>Link para abrir no celular</span><code id="phoneUrl">carregando endereço...</code></div>
+              <button class="button ghost small" id="copyPhoneUrl" type="button">Copiar</button>
+            </div>
+            <div class="connection-diagram"><div><span>1</span><strong>Computador</strong><small>captura o áudio</small></div><i>→</i><div><span>2</span><strong>Rede local</strong><small>envia o som</small></div><i>→</i><div><span>3</span><strong>Celular</strong><small>usa a câmera e grava</small></div></div>
+            <div class="transport-actions"><button class="button primary" id="enableTransport" type="button">Conectar celular</button><span class="muted" id="transportHint">O celular controla o início e o fim da gravação.</span></div>
+            <div class="transport-stats" id="transportStats">Ainda não há um celular conectado.</div>
+          </div>
+        </section>
+
+        <section class="view" id="view-about" aria-label="Como funciona">
+          <div class="page-card about-card">
+            <p class="eyebrow">SIMPLES POR FORA</p>
+            <h2>Como o AudioLink funciona</h2>
+            <p class="page-intro">O computador fica responsável pelo áudio. O celular fica responsável pela câmera e pela gravação. Assim, o instrumento ligado ao PC e o som dos aplicativos podem entrar juntos no vídeo.</p>
+            <div class="about-grid">
+              <div><span class="about-number">01</span><h3>O PC reúne o som</h3><p>O AudioLink escuta a saída normal do computador, incluindo música, vídeos e aplicativos.</p></div>
+              <div><span class="about-number">02</span><h3>Você escolhe a entrada</h3><p>Se quiser, adiciona um microfone, uma interface USB ou o instrumento conectado ao computador.</p></div>
+              <div><span class="about-number">03</span><h3>O celular grava</h3><p>O celular recebe o áudio, abre a câmera e grava tudo no próprio aparelho.</p></div>
+            </div>
+            <div class="truth-box"><strong>Importante:</strong><span>o áudio passa pela rede Wi-Fi local. O atraso real depende do sinal, da distância do roteador e do próprio celular; por isso, ele será medido em aparelhos reais.</span></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

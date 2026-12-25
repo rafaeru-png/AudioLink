@@ -1,0 +1,29 @@
+# Build e publicação
+bin/
+obj/
+dist/
+publish/
+.tools/
+
+# IDE e arquivos locais
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.rsuser
+
+# Dependências JavaScript
+node_modules/
+
+# Certificados e dados de execução
+*.pfx
+*.p12
+*.pem
+*.key
+*.crt
+*.log
+recordings/
+
+# Metadados de agentes locais não necessários para o usuário final
+.agents/

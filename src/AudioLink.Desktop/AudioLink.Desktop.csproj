@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>AudioLink</AssemblyName>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12.0</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AudioLink.Core\AudioLink.Core.csproj" />
+    <ProjectReference Include="..\AudioLink.Audio\AudioLink.Audio.csproj" />
+    <ProjectReference Include="..\AudioLink.Windows\AudioLink.Windows.csproj" />
+  </ItemGroup>
+</Project>

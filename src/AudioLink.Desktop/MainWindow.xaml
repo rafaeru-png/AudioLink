@@ -1,0 +1,335 @@
+<Window x:Class="AudioLink.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AudioLink"
+        Icon="{StaticResource AppIcon}"
+        Width="1180"
+        Height="800"
+        MinWidth="980"
+        MinHeight="680"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource WindowBackground}"
+        Foreground="{StaticResource TextPrimary}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="30,26">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0"
+                    Background="#0F1728"
+                    BorderBrush="#213554"
+                    BorderThickness="1"
+                    CornerRadius="16"
+                    Padding="18"
+                    Margin="0,0,0,18">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="52" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Width="48" Height="48" Background="#173D73" CornerRadius="14" VerticalAlignment="Top">
+                        <Image Source="{StaticResource AppIcon}" Width="38" Height="38" />
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Margin="14,0,20,0">
+                        <TextBlock Text="AUDIOLINK" Foreground="{StaticResource AccentBlueLight}" FontSize="11" FontWeight="Bold" />
+                        <TextBlock Text="Áudio para o celular" FontSize="27" FontWeight="Bold" Margin="0,3,0,0" />
+                        <TextBlock Text="Envie o som do PC e grave com a câmera do celular."
+                                   Foreground="{StaticResource TextMuted}"
+                                   FontSize="12"
+                                   Margin="0,5,0,0"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="#0B1424" BorderBrush="#243B5E" BorderThickness="1" CornerRadius="999" Padding="12,8">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse x:Name="StatusIndicator" Width="9" Height="9" Fill="#FFC247" VerticalAlignment="Center" />
+                                <TextBlock x:Name="StatusText" Text="Pronto para começar" Foreground="#D9E6FF" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                        <Button x:Name="NativeCaptureButton"
+                                Content="Iniciar áudio"
+                                Style="{StaticResource PrimaryButton}"
+                                Click="NativeCaptureButton_Click"
+                                Margin="12,0,0,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="1"
+                    Background="#122744"
+                    BorderBrush="#2D5A99"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="15"
+                    Margin="0,0,0,18">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="32" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="28" Height="28" Background="#2167B9" CornerRadius="14" VerticalAlignment="Top">
+                        <TextBlock Text="1" FontSize="15" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,12,0">
+                        <TextBlock Text="Escolha o áudio da gravação" FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock Text="O PC mistura o som e envia o resultado direto ao celular pela rede local."
+                                   Foreground="#BBD4ED"
+                                   FontSize="11"
+                                   Margin="0,3,0,0"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="REDE LOCAL" Foreground="#8CC2FF" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.12*" />
+                    <ColumnDefinition Width="20" />
+                    <ColumnDefinition Width="0.88*" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0">
+                    <Border Background="{StaticResource PanelBackground}"
+                            BorderBrush="{StaticResource PanelBorder}"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Padding="20"
+                            Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock Text="ÁUDIO DA GRAVAÇÃO" Foreground="{StaticResource AccentBlueLight}" FontSize="10" FontWeight="Bold" />
+                            <TextBlock Text="O que enviar para o celular?" FontSize="20" FontWeight="Bold" Margin="0,4,0,0" />
+                            <TextBlock Text="Você pode mudar esta opção enquanto o áudio estiver ativo."
+                                       Foreground="{StaticResource TextMuted}"
+                                       FontSize="11"
+                                       Margin="0,6,0,16"
+                                       TextWrapping="Wrap" />
+
+                            <RadioButton x:Name="ComputerOnlyRadio"
+                                         GroupName="CaptureMode"
+                                         IsChecked="True"
+                                         Checked="CaptureMode_Checked"
+                                         Style="{StaticResource SourceRadioStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="Som do computador" FontSize="14" FontWeight="SemiBold" />
+                                    <TextBlock Text="Músicas, vídeos e aplicativos que estiverem tocando no PC."
+                                               Foreground="{StaticResource TextMuted}"
+                                               FontSize="11"
+                                               Margin="0,4,0,0"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </RadioButton>
+
+                            <RadioButton x:Name="ComputerAndInputRadio"
+                                         GroupName="CaptureMode"
+                                         Checked="CaptureMode_Checked"
+                                         Style="{StaticResource SourceRadioStyle}"
+                                         Margin="0">
+                                <StackPanel>
+                                    <TextBlock Text="Computador + microfone ou interface" FontSize="14" FontWeight="SemiBold" />
+                                    <TextBlock Text="Inclui sua voz, instrumento ou qualquer entrada ligada ao PC."
+                                               Foreground="{StaticResource TextMuted}"
+                                               FontSize="11"
+                                               Margin="0,4,0,0"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </RadioButton>
+
+                            <StackPanel x:Name="InputDevicePanel" Visibility="Collapsed" Margin="0,16,0,0">
+                                <Border Background="#0B1220" BorderBrush="#243653" BorderThickness="1" CornerRadius="10" Padding="14">
+                                    <StackPanel>
+                                        <TextBlock Text="Entrada física" Foreground="#D9E6FF" FontSize="12" FontWeight="SemiBold" />
+                                        <TextBlock Text="Escolha a interface ou o microfone que será somado ao computador."
+                                                   Foreground="{StaticResource TextDim}"
+                                                   FontSize="10"
+                                                   Margin="0,4,0,10"
+                                                   TextWrapping="Wrap" />
+                                        <ComboBox x:Name="InputDeviceComboBox"
+                                                  DisplayMemberPath="Name"
+                                                  SelectedValuePath="Id"
+                                                  SelectionChanged="InputDeviceComboBox_SelectionChanged" />
+                                        <Button x:Name="RefreshInputButton"
+                                                Content="Atualizar entradas"
+                                                Style="{StaticResource QuietButton}"
+                                                Click="RefreshInputButton_Click"
+                                                HorizontalAlignment="Left"
+                                                Margin="0,10,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="{StaticResource PanelBackground}"
+                            BorderBrush="{StaticResource PanelBorder}"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Padding="20">
+                        <StackPanel>
+                            <TextBlock Text="CELULAR" Foreground="{StaticResource AccentBlueLight}" FontSize="10" FontWeight="Bold" />
+                            <TextBlock Text="Abra o link no celular" FontSize="19" FontWeight="Bold" Margin="0,4,0,0" />
+                            <TextBlock x:Name="ConnectionText"
+                                       Text="Preparando o link para o celular..."
+                                       Foreground="{StaticResource TextMuted}"
+                                       FontSize="11"
+                                       Margin="0,6,0,16"
+                                       TextWrapping="Wrap" />
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Border Background="#0B1220" BorderBrush="#243653" BorderThickness="1" CornerRadius="10" Padding="12,10">
+                                    <StackPanel>
+                                        <TextBlock Text="CÓDIGO DE CONEXÃO" Foreground="{StaticResource TextDim}" FontSize="9" FontWeight="Bold" />
+                                        <TextBlock x:Name="PairingCodeText" Text="Aguardando servidor" Foreground="#8CC2FF" FontSize="22" FontWeight="Bold" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <Button x:Name="RefreshConnectionButton"
+                                        Grid.Column="1"
+                                        Content="Atualizar"
+                                        Style="{StaticResource QuietButton}"
+                                        Click="RefreshConnectionButton_Click"
+                                        Margin="10,0,0,0"
+                                        VerticalAlignment="Center" />
+                            </Grid>
+
+                            <TextBlock Text="LINK PARA O CELULAR" Foreground="{StaticResource TextDim}" FontSize="9" FontWeight="Bold" Margin="0,18,0,6" />
+                            <DockPanel LastChildFill="True">
+                                <Button x:Name="CopyPhoneLinkButton"
+                                        DockPanel.Dock="Right"
+                                        Content="Copiar link"
+                                        Style="{StaticResource QuietButton}"
+                                        Click="CopyPhoneLinkButton_Click"
+                                        Margin="10,0,0,0" />
+                                <TextBox x:Name="PhoneUrlTextBox" Text="Aguardando servidor..." IsReadOnly="True" TextWrapping="NoWrap" />
+                            </DockPanel>
+                            <TextBlock Text="Abra o link no celular, autorize a câmera e toque em Conectar."
+                                       Foreground="{StaticResource TextDim}"
+                                       FontSize="10"
+                                       Margin="0,8,0,12"
+                                       TextWrapping="Wrap" />
+
+                            <TextBox x:Name="NativeServerUrlTextBox" Text="https://127.0.0.1:4179/" Visibility="Collapsed" />
+                            <Border Background="#0C192A" BorderBrush="#1E3D61" BorderThickness="1" CornerRadius="8" Padding="10,8">
+                                <TextBlock x:Name="NativeCaptureText"
+                                           Text="O áudio será enviado pela rede local."
+                                           Foreground="#BBD4ED"
+                                           FontSize="11"
+                                           TextWrapping="Wrap" />
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2">
+                    <Border Background="{StaticResource PanelBackground}"
+                            BorderBrush="{StaticResource PanelBorder}"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Padding="20"
+                            Margin="0,0,0,16">
+                        <StackPanel>
+                            <DockPanel LastChildFill="False">
+                                <StackPanel DockPanel.Dock="Left">
+                                    <TextBlock Text="NÍVEL DO ÁUDIO" Foreground="{StaticResource AccentBlueLight}" FontSize="10" FontWeight="Bold" />
+                                    <TextBlock Text="O que será enviado" FontSize="20" FontWeight="Bold" Margin="0,4,0,0" />
+                                </StackPanel>
+                                <Border DockPanel.Dock="Right" Background="#132135" BorderBrush="#35506D" BorderThickness="1" CornerRadius="999" Padding="9,5" VerticalAlignment="Center">
+                                    <TextBlock x:Name="MeterStatusText" Text="parado" Foreground="#B5C9E6" FontSize="10" />
+                                </Border>
+                            </DockPanel>
+
+                            <Grid x:Name="OutputMeter" Height="22" Margin="0,26,0,0" ClipToBounds="True" SizeChanged="Meter_SizeChanged">
+                                <Border Background="{StaticResource MeterTrackBackground}" BorderBrush="{StaticResource MeterTrackBorder}" BorderThickness="1" CornerRadius="11" />
+                                <Border x:Name="OutputMeterFill" Width="0" Margin="2" HorizontalAlignment="Left" Background="{StaticResource MeterGradient}" CornerRadius="9" />
+                                <Canvas IsHitTestVisible="False">
+                                    <Border x:Name="OutputPeakMarker" Width="2" Height="16" Canvas.Top="3" Background="{StaticResource MeterPeak}" CornerRadius="1" Visibility="Hidden" />
+                                </Canvas>
+                            </Grid>
+                            <Grid Margin="0,7,0,0">
+                                <TextBlock x:Name="OutputLevelText" Text="Aguardando áudio" Foreground="{StaticResource TextPrimary}" FontSize="15" FontWeight="SemiBold" />
+                                <TextBlock x:Name="OutputSignalText" Text="sem sinal" HorizontalAlignment="Right" Foreground="{StaticResource TextMuted}" FontSize="11" VerticalAlignment="Center" />
+                            </Grid>
+                            <TextBlock Text="O medidor sobe quando houver música, vídeo ou entrada."
+                                       Foreground="{StaticResource TextMuted}"
+                                       FontSize="10"
+                                       Margin="0,6,0,20"
+                                       TextWrapping="Wrap" />
+
+                            <Border Background="#0B1220" BorderBrush="#1D2E49" BorderThickness="1" CornerRadius="10" Padding="12">
+                                <StackPanel>
+                                    <TextBlock Text="Detalhes do áudio" Foreground="#D9E6FF" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,11" />
+
+                                    <TextBlock Text="Som do computador" Foreground="#BBD4ED" FontSize="10" />
+                                    <Grid x:Name="SystemMeter" Height="11" Margin="0,6,0,3" ClipToBounds="True" SizeChanged="Meter_SizeChanged">
+                                        <Border Background="{StaticResource MeterTrackBackground}" BorderBrush="{StaticResource MeterTrackBorder}" BorderThickness="1" CornerRadius="6" />
+                                        <Border x:Name="SystemMeterFill" Width="0" Margin="1" HorizontalAlignment="Left" Background="{StaticResource MeterGradient}" CornerRadius="5" />
+                                        <Canvas IsHitTestVisible="False">
+                                            <Border x:Name="SystemPeakMarker" Width="2" Height="7" Canvas.Top="2" Background="{StaticResource MeterPeak}" CornerRadius="1" Visibility="Hidden" />
+                                        </Canvas>
+                                    </Grid>
+                                    <TextBlock x:Name="SystemLevelText" Text="Aguardando áudio" Foreground="{StaticResource TextDim}" FontSize="10" Margin="0,0,0,12" />
+
+                                    <TextBlock Text="Microfone ou interface" Foreground="#BBD4ED" FontSize="10" />
+                                    <Grid x:Name="InputMeter" Height="11" Margin="0,6,0,3" ClipToBounds="True" SizeChanged="Meter_SizeChanged">
+                                        <Border Background="{StaticResource MeterTrackBackground}" BorderBrush="{StaticResource MeterTrackBorder}" BorderThickness="1" CornerRadius="6" />
+                                        <Border x:Name="InputMeterFill" Width="0" Margin="1" HorizontalAlignment="Left" Background="{StaticResource MeterGradient}" CornerRadius="5" />
+                                        <Canvas IsHitTestVisible="False">
+                                            <Border x:Name="InputPeakMarker" Width="2" Height="7" Canvas.Top="2" Background="{StaticResource MeterPeak}" CornerRadius="1" Visibility="Hidden" />
+                                        </Canvas>
+                                    </Grid>
+                                    <TextBlock x:Name="InputLevelText" Text="Não incluído" Foreground="{StaticResource TextDim}" FontSize="10" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="{StaticResource PanelBackground}"
+                            BorderBrush="{StaticResource PanelBorder}"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Padding="20">
+                        <StackPanel>
+                            <DockPanel LastChildFill="False">
+                                <TextBlock Text="Volume enviado" FontSize="17" FontWeight="Bold" />
+                                <TextBlock x:Name="MasterValueText" DockPanel.Dock="Right" Text="100%" Foreground="{StaticResource AccentBlueLight}" FontSize="12" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <Slider x:Name="MasterSlider" Minimum="0" Maximum="150" Value="100" ValueChanged="MasterSlider_ValueChanged" Margin="0,12,0,3" />
+                            <TextBlock Text="Ajuste o volume final sem mudar o volume do Windows."
+                                       Foreground="{StaticResource TextDim}"
+                                       FontSize="10"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <Border Grid.Row="3" BorderBrush="#1C2B42" BorderThickness="0,1,0,0" Padding="0,14,0,0" Margin="0,22,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="7" Height="7" Fill="{StaticResource AccentBlue}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBlock x:Name="FooterText" Text="Envio pela rede local." Foreground="{StaticResource TextMuted}" FontSize="11" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="A câmera e a gravação ficam no celular." Foreground="{StaticResource TextDim}" FontSize="11" HorizontalAlignment="Right" />
+                </Grid>
+            </Border>
+        </Grid>
+    </ScrollViewer>
+</Window>

@@ -1,0 +1,50 @@
+# AudioLink — inventário de requisitos técnicos
+# 24/12/2026 | Windows Starter v2 (código conhecido)
+# Este projeto é C#/.NET, não Python. Este arquivo é informativo;
+# NÃO execute pip install -r requirements.txt.
+
+# REQUISITOS DE DESENVOLVIMENTO E EXECUÇÃO
+# Sistema: Windows 10/11 compatível com .NET 8 e WASAPI
+# SDK: Microsoft .NET SDK 8.0 (patch exato não registrado)
+# Target framework: net8.0-windows
+# Linguagem: C# 12 (padrão do SDK para net8.0)
+# Interface: WPF + XAML (UseWPF=true)
+# Build: MSBuild (incluído no SDK)
+# Gerenciador de pacotes: NuGet (incluído no SDK)
+# Internet para a primeira restauração de pacotes, salvo cache local.
+# Runtime para distribuição dependente de framework: .NET Desktop Runtime 8.0
+
+# DEPENDÊNCIA DIRETA NUGET (declarada no AudioLink.csproj)
+# PackageReference Include="NAudio" Version="2.2.1"
+# NAudio = 2.2.1
+# Dependências transitivas são resolvidas pelo NuGet; grafo não auditado.
+# Obter grafo real: dotnet list package --include-transitive
+
+# APIS E BIBLIOTECAS NATIVAS (sem instalação separada)
+# WASAPI / WasapiLoopbackCapture (via NAudio)
+# System.Diagnostics.Process
+# System.Collections.ObjectModel.ObservableCollection
+# System.ComponentModel.INotifyPropertyChanged
+# System.Windows, System.Windows.Media, System.Windows.Threading.DispatcherTimer
+# System.Linq, System, System.Math, System.BitConverter
+
+# EXECUÇÃO DO PROJETO WINDOWS
+# Na pasta que contém AudioLink.csproj:
+# dotnet restore
+# dotnet build
+# dotnet run
+
+# MÓDULOS FUTUROS — não são dependências instaladas
+# Captura isolada por processo: Windows Process Loopback (build 20348+)
+# Entradas de áudio: WASAPI capture; ASIO em avaliação
+# Mixagem PCM: formato alvo preliminar 48 kHz; demais parâmetros a definir
+# Transporte Wi-Fi/USB: protocolo, codec, pareamento e bibliotecas a definir
+# Android e iOS: SDKs, frameworks e bibliotecas ainda não definidos
+# Câmera, sincronização A/V, biblioteca, exportação e instaladores: pendentes
+
+# Referências
+# https://dotnet.microsoft.com/download/dotnet/8.0
+# https://www.nuget.org/packages/NAudio/2.2.1
+# https://learn.microsoft.com/en-us/windows/win32/api/audioclientactivationparams/ne-audioclientactivationparams-audioclient_activation_type
+# Limitação: não foi possível inspecionar o ZIP corrigido posterior à v2.
+# O inventário reflete o código reproduzido no histórico, não um lockfile auditado.

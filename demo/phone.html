@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#080b14" />
+    <title>AudioLink — câmera e gravação</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./phone.css" />
+  </head>
+  <body class="phone-body">
+    <main class="phone-shell">
+      <header class="phone-header">
+        <div>
+          <p class="eyebrow">AUDIOLINK / CELULAR</p>
+          <h1>Câmera + áudio do PC</h1>
+          <p>Use a câmera do celular com o áudio enviado pelo computador.</p>
+        </div>
+        <span class="transport-status" id="phoneStatus">
+          <span class="status-dot amber"></span>
+          <strong>Desconectado</strong>
+        </span>
+      </header>
+
+      <section class="phone-card pairing-phone-card">
+        <label for="phoneCode">Código do AudioLink</label>
+        <div class="phone-connect-row">
+          <input id="phoneCode" inputmode="numeric" maxlength="6" placeholder="000000" />
+          <button class="button primary" id="connectPhone" type="button">Conectar</button>
+        </div>
+        <small id="phoneHint">Abra o link mostrado pelo AudioLink, autorize a câmera e toque em Conectar.</small>
+      </section>
+
+      <section class="phone-card camera-card">
+        <video id="localVideo" autoplay playsinline muted></video>
+        <audio id="remoteAudio" autoplay></audio>
+        <div class="recording-indicator" id="recordingIndicator" role="status" aria-live="polite" hidden>
+          <span class="recording-indicator-dot"></span>
+          <span id="recordingIndicatorLabel">Gravando</span>
+        </div>
+        <div class="camera-overlay">
+          <span class="camera-badge" id="audioBadge">áudio do PC: aguardando</span>
+          <div class="camera-overlay-right">
+            <span class="camera-badge camera-info" id="cameraInfo">câmera: aguardando</span>
+            <span class="camera-badge recording-time" id="recordingTime">00:00</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="phone-card recording-card">
+        <div>
+          <p class="eyebrow">GRAVAÇÃO</p>
+          <h2>Gravar no celular</h2>
+          <p id="recordingMessage">Conecte ao PC para liberar a gravação com áudio.</p>
+        </div>
+        <div class="recording-actions">
+          <button class="button primary" id="startRecording" type="button" disabled>Iniciar gravação</button>
+          <button class="button secondary" id="stopRecording" type="button" disabled>Parar gravação</button>
+        </div>
+        <a class="download-link" id="downloadRecording" hidden>Baixar gravação</a>
+      </section>
+
+      <section class="phone-card truth-card">
+        <strong>Como funciona</strong>
+        <span>O PC envia o áudio pela rede local. O celular junta esse áudio à câmera e salva o arquivo no próprio aparelho.</span>
+      </section>
+    </main>
+    <script type="module" src="./phone.js"></script>
+  </body>
+</html>

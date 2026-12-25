@@ -1,0 +1,12 @@
+{
+  "name": "audiolink",
+  "description": "Envie o áudio do Windows para o celular e grave com a câmera local.",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests",
+    "demo": "node demo/server.mjs",
+    "package:release": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\package-release.ps1 -Version 0.1.0"
+  }
+}

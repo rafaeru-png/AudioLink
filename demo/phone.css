@@ -1,0 +1,291 @@
+.phone-body {
+  min-height: 100vh;
+  background: radial-gradient(circle at 50% -10%, rgba(32, 84, 166, .3), transparent 28rem), var(--bg);
+}
+
+.phone-shell {
+  width: min(680px, 100%);
+  margin: 0 auto;
+  padding: 24px 16px 42px;
+}
+
+.phone-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.phone-header h1 {
+  margin: 5px 0 8px;
+  font-size: clamp(24px, 7vw, 34px);
+  letter-spacing: -.045em;
+}
+
+.phone-header p:not(.eyebrow) {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.phone-header .transport-status {
+  flex-shrink: 0;
+}
+
+.phone-card {
+  background: linear-gradient(145deg, rgba(18, 24, 39, .96), rgba(13, 18, 30, .96));
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  padding: 16px;
+  margin-top: 12px;
+  box-shadow: 0 16px 45px rgba(0, 0, 0, .18);
+}
+
+.pairing-phone-card label {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin-bottom: 7px;
+}
+
+.phone-connect-row {
+  display: flex;
+  gap: 8px;
+}
+
+.phone-connect-row input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #30415f;
+  border-radius: 8px;
+  background: #0b101b;
+  color: var(--text);
+  padding: 10px 12px;
+  letter-spacing: .18em;
+  font-weight: 800;
+}
+
+.pairing-phone-card small {
+  display: block;
+  color: var(--dim);
+  font-size: 10px;
+  line-height: 1.5;
+  margin-top: 9px;
+}
+
+.camera-card {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  aspect-ratio: 9 / 16;
+  max-height: 68vh;
+  background: #03050a;
+}
+
+#localVideo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #03050a;
+}
+
+#remoteAudio {
+  display: none;
+}
+
+.camera-overlay {
+  position: absolute;
+  inset: auto 11px 11px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.camera-overlay-right {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.camera-badge {
+  background: rgba(5, 9, 17, .78);
+  border: 1px solid rgba(164, 190, 231, .3);
+  border-radius: 999px;
+  color: #dbe8ff;
+  font-size: 10px;
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+
+.camera-info {
+  color: #b9c9e3;
+}
+
+.camera-info.camera-warning {
+  border-color: rgba(255, 194, 71, .65);
+  color: #ffd477;
+}
+
+.recording-time {
+  min-width: 43px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.recording-indicator {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 89, 103, .62);
+  border-radius: 999px;
+  background: rgba(48, 7, 16, .84);
+  color: #fff3f4;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
+  pointer-events: none;
+}
+
+.recording-indicator.is-finishing {
+  border-color: rgba(255, 194, 71, .62);
+  background: rgba(55, 36, 5, .86);
+  color: #ffe3a0;
+}
+
+.recording-indicator-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+  box-shadow: 0 0 12px rgba(255, 89, 103, .85);
+  animation: recording-pulse 1.05s ease-in-out infinite;
+}
+
+.recording-indicator.is-finishing .recording-indicator-dot {
+  background: var(--amber);
+  box-shadow: 0 0 12px rgba(255, 194, 71, .7);
+  animation: none;
+}
+
+@keyframes recording-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .38; transform: scale(.76); }
+}
+
+.recording-card {
+  display: grid;
+  gap: 12px;
+}
+
+.recording-card h2 {
+  margin: 3px 0 4px;
+  font-size: 18px;
+}
+
+.recording-card p {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.recording-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: .42 !important;
+  filter: grayscale(.55);
+  pointer-events: none;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.button.is-locked {
+  cursor: not-allowed;
+  opacity: .42 !important;
+  filter: grayscale(.55);
+  pointer-events: none;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.download-link {
+  color: #8dc2ff;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.truth-card {
+  display: grid;
+  gap: 5px;
+  border-left: 3px solid var(--blue);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.truth-card strong {
+  color: #c7dbff;
+}
+
+.transport-status {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  border: 1px solid #2a3d5e;
+  border-radius: 8px;
+  background: #101a2d;
+  padding: 8px 9px;
+  color: #bdd4f4;
+  font-size: 10px;
+}
+
+.transport-status strong,
+.transport-status small {
+  display: block;
+}
+
+.transport-status small {
+  color: var(--dim);
+  margin-top: 3px;
+}
+
+@media (max-width: 520px) {
+  .phone-header {
+    display: block;
+  }
+
+  .phone-header .transport-status {
+    margin-top: 12px;
+  }
+
+  .recording-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .camera-overlay {
+    align-items: flex-end;
+  }
+
+  .camera-overlay-right {
+    align-items: flex-end;
+    flex-direction: column;
+    gap: 5px;
+  }
+}

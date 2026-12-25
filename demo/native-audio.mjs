@@ -1,0 +1,166 @@
+import { acceptJsonWebSocket } from './signaling.mjs';
+
+const MAX_NATIVE_AUDIO_BYTES = 64 * 1024;
+
+export function attachNativeAudio(server, { pairingCode } = {}) {
+  let nativeClient = null;
+  const browserClients = new Set();
+  let phoneClient = null;
+  let nativeFormat = null;
+  let captureMode = 'computer';
+
+  server.on('upgrade', (request, socket) => {
+    const url = new URL(request.url || '/', 'http://audiolink.local');
+    if (url.pathname !== '/native-audio') return;
+
+    const role = url.searchParams.get('role');
+    if (!['native', 'browser', 'phone'].includes(role)) {
+      socket.end('HTTP/1.1 401 Unauthorized\r\n\r\n');
+      return;
+    }
+
+    if (role !== 'native' && url.searchParams.get('code') !== pairingCode) {
+      socket.end('HTTP/1.1 401 Unauthorized\r\n\r\n');
+      return;
+    }
+
+    if (role === 'native' && !isLoopbackAddress(request.socket.remoteAddress)) {
+      socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+      return;
+    }
+
+    const peer = acceptJsonWebSocket(request, socket);
+    if (!peer) return;
+
+    if (role === 'native') {
+      nativeClient?.close(4001, 'Outra captura nativa substituiu esta conexão');
+      nativeClient = peer;
+      peer.sendJson({ type: 'native-ready' });
+      if (nativeFormat) {
+        broadcastJson({ type: 'format', ...nativeFormat });
+      }
+      peer.sendJson({ type: 'capture-mode', mode: captureMode });
+      peer.onMessage((messageText) => handleNativeMessage(messageText, peer));
+      peer.onBinary((payload) => {
+        if (payload.length > MAX_NATIVE_AUDIO_BYTES) {
+          peer.close(1009, 'Bloco PCM excede o limite');
+          return;
+        }
+        broadcastBinary(payload);
+      });
+      peer.onClose(() => {
+        if (nativeClient === peer) {
+          nativeClient = null;
+          nativeFormat = null;
+          broadcastJson({ type: 'native-ended' });
+        }
+      });
+      return;
+    }
+
+    if (role === 'phone') {
+      phoneClient?.close(4001, 'Outro celular substituiu esta conexão');
+      phoneClient = peer;
+      peer.sendJson(nativeFormat
+        ? { type: 'format', ...nativeFormat }
+        : { type: 'waiting-for-native' });
+      peer.onClose(() => {
+        if (phoneClient === peer) phoneClient = null;
+      });
+      return;
+    }
+
+    browserClients.add(peer);
+    peer.sendJson(nativeFormat
+      ? { type: 'format', ...nativeFormat }
+      : { type: 'waiting-for-native' });
+    peer.sendJson({ type: 'capture-mode', mode: captureMode });
+    peer.onMessage((messageText) => {
+      let message;
+      try {
+        message = JSON.parse(messageText);
+      } catch {
+        peer.close(1007, 'JSON inválido');
+        return;
+      }
+
+      if (message?.type !== 'capture-mode' || !isCaptureMode(message.mode)) {
+        return;
+      }
+
+      captureMode = message.mode;
+      nativeClient?.sendJson({ type: 'capture-mode', mode: captureMode });
+      broadcastJson({ type: 'capture-mode', mode: captureMode });
+    });
+    peer.onClose(() => browserClients.delete(peer));
+  });
+
+  return {
+    connected() {
+      return {
+        native: Boolean(nativeClient),
+        browsers: browserClients.size,
+        phones: Number(Boolean(phoneClient)),
+      };
+    },
+  };
+
+  function handleNativeMessage(messageText, peer) {
+    let message;
+    try {
+      message = JSON.parse(messageText);
+    } catch {
+      peer.close(1007, 'JSON inválido');
+      return;
+    }
+
+    if (message?.type === 'capture-mode' && isCaptureMode(message.mode)) {
+      captureMode = message.mode;
+      broadcastJson({ type: 'capture-mode', mode: captureMode });
+      return;
+    }
+
+    if (message?.type !== 'hello'
+      || message.encoding !== 'float32le'
+      || !Number.isInteger(message.sampleRate)
+      || !Number.isInteger(message.channels)
+      || message.sampleRate <= 0
+      || message.channels <= 0
+      || message.channels > 8) {
+      peer.close(1003, 'Handshake PCM inválido');
+      return;
+    }
+
+    nativeFormat = {
+      sampleRate: message.sampleRate,
+      channels: message.channels,
+      encoding: message.encoding,
+      sourceId: typeof message.sourceId === 'string' ? message.sourceId : 'native-windows',
+    };
+    broadcastJson({ type: 'format', ...nativeFormat });
+  }
+
+  function isCaptureMode(mode) {
+    return mode === 'computer' || mode === 'computer-mic';
+  }
+
+  function broadcastJson(message) {
+    for (const browser of browserClients) {
+      browser.sendJson(message);
+    }
+    phoneClient?.sendJson(message);
+  }
+
+  function broadcastBinary(payload) {
+    for (const browser of browserClients) {
+      browser.sendBinary(payload);
+    }
+    phoneClient?.sendBinary(payload);
+  }
+}
+
+function isLoopbackAddress(address) {
+  return address === '127.0.0.1'
+    || address === '::1'
+    || address === '::ffff:127.0.0.1';
+}
