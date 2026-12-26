@@ -539,5 +539,14 @@ Recarregar a página do telefone, tocar em `Conectar` e confirmar que o navegado
 - Ainda falta validar a gravação final e a política de certificado em aparelhos
   Android/iPhone reais. A auditoria cobre o código e o pacote, não garante que
   uma rede pública, firewall ou navegador específico seja confiável.
-- O aceite de pacote está concluído. O próximo passo é criar o repositório,
-  enviar o commit e publicar `v0.1.0` com o ZIP e o checksum.
+
+## 2026-12-26 — publicação da primeira release
+
+- Repositório público criado: `https://github.com/rafaeru-png/AudioLink`.
+- Commit `a5a1d4450939d2f2cdefdf2d4e45191a23bf17b4` enviado para `main`.
+- Tag `v0.1.0` criada e enviada ao GitHub.
+- Release publicada em `https://github.com/rafaeru-png/AudioLink/releases/tag/v0.1.0`.
+- Foram anexados `AudioLink-v0.1.0-win-x64.zip` e o arquivo `.sha256`.
+- O GitHub confirmou o mesmo tamanho do ZIP e o mesmo SHA-256 local:
+  `01867346ea862acd03523c1a90cd9465eeb35a33737b6b5833d7f32188d99716`.
+- A release é pública, não é rascunho e não é marcada como pre-release.
