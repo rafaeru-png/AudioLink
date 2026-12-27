@@ -463,6 +463,15 @@ public partial class MainWindow : Window
                 Width = 42,
                 VerticalAlignment = VerticalAlignment.Center,
             };
+            var meter = new ProgressBar
+            {
+                Minimum = 0,
+                Maximum = 100,
+                Width = 90,
+                Height = 8,
+                Margin = new Thickness(10, 0, 10, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
             selection.Checked += (_, _) => gain.IsEnabled = true;
             selection.Unchecked += (_, _) => gain.IsEnabled = false;
             gain.ValueChanged += (_, args) => value.Text = $"{args.NewValue:0}%";
@@ -470,11 +479,13 @@ public partial class MainWindow : Window
             var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4), LastChildFill = false };
             DockPanel.SetDock(value, Dock.Right);
             DockPanel.SetDock(gain, Dock.Right);
+            DockPanel.SetDock(meter, Dock.Right);
             row.Children.Add(value);
             row.Children.Add(gain);
+            row.Children.Add(meter);
             row.Children.Add(selection);
             ApplicationSourcesPanel.Children.Add(row);
-            _applicationOptions.Add(new ApplicationSourceOption(source, selection, gain));
+            _applicationOptions.Add(new ApplicationSourceOption(source, selection, gain, meter));
         }
 
         ApplicationMixerStatusText.Text = sources.Count == 0
@@ -630,6 +641,10 @@ public partial class MainWindow : Window
 
     private void RefreshLevels()
     {
+        foreach (var channel in _applicationChannels)
+        {
+            channel.Option.Meter.Value = ToVisualPercent(channel.LastPeak);
+        }
         var systemPeak = Volatile.Read(ref _lastSystemPeak);
         var inputPeak = Volatile.Read(ref _lastInputPeak);
         var outputPeak = Volatile.Read(ref _lastOutputPeak);
@@ -728,6 +743,13 @@ public partial class MainWindow : Window
                     if (channels.Count > 0)
                     {
                         var result = AudioMixer.Mix(channels, Volatile.Read(ref _masterGain));
+                        foreach (var channel in applicationChannels)
+                        {
+                            if (result.PostFader.TryGetValue(channel.Option.Source.Id, out var post))
+                            {
+                                channel.LastPeak = post.Peak;
+                            }
+                        }
                         Volatile.Write(ref _lastSystemPeak, channels.Max(channel => AudioMeter.Measure(channel.Samples.Span).Peak));
                         PublishMixedFrame(new AudioCaptureFrame(
                             "application-mix",
@@ -1203,7 +1225,8 @@ public partial class MainWindow : Window
     private sealed record ApplicationSourceOption(
         SourceDescriptor Source,
         CheckBox Selection,
-        Slider Gain);
+        Slider Gain,
+        ProgressBar Meter);
 
     private sealed class ApplicationCaptureChannel(ApplicationSourceOption option, WasapiCaptureSource capture)
     {
