@@ -10,6 +10,7 @@ using System.Windows.Threading;
 using NAudio.Wave;
 using NAudio.CoreAudioApi;
 using AudioLink.Audio.Mixing;
+using AudioLink.Core.Models;
 using AudioLink.Windows;
 using AudioLink.Windows.Capture;
 
@@ -20,6 +21,9 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _timer;
     private readonly HttpClient _localServerClient = CreateLocalServerClient();
     private readonly SemaphoreSlim _localServerGate = new(1, 1);
+    private readonly ProcessSourceCatalog _processSourceCatalog = new();
+    private readonly List<ApplicationSourceOption> _applicationOptions = [];
+    private readonly List<ApplicationCaptureChannel> _applicationChannels = [];
     private Process? _localServerProcess;
     private CancellationTokenSource? _audioProcessingCts;
     private Task? _audioProcessingTask;
@@ -51,6 +55,7 @@ public partial class MainWindow : Window
             ?? NativeServerUrlTextBox.Text;
 
         LoadInputDevices();
+        RefreshApplicationSources();
         UpdateApplicationCaptureAvailability();
         UpdateModeVisuals();
         _ = RefreshConnectionInfoAsync();
@@ -65,7 +70,7 @@ public partial class MainWindow : Window
 
     private void NativeCaptureButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_systemCapture?.IsRunning == true)
+        if (_systemCapture?.IsRunning == true || _applicationChannels.Count > 0)
         {
             StopNativeCapture();
             SetIdleState();
@@ -88,11 +93,19 @@ public partial class MainWindow : Window
         StopNativeCapture();
 
         _includeInput = ComputerAndInputRadio.IsChecked == true;
-        _systemCapture = WasapiCaptureSource.CreateSystemLoopback();
-        _systemCapture.CaptureFaulted += Capture_Faulted;
-        _systemCapture.Start();
+        var useApplicationMixer = SeparateApplicationsCheckBox.IsChecked == true;
+        if (useApplicationMixer)
+        {
+            StartSelectedApplicationCaptures();
+        }
+        else
+        {
+            _systemCapture = WasapiCaptureSource.CreateSystemLoopback();
+            _systemCapture.CaptureFaulted += Capture_Faulted;
+            _systemCapture.Start();
+        }
 
-        var format = _systemCapture.Format
+        var format = (_systemCapture?.Format ?? _applicationChannels.FirstOrDefault()?.Capture.Format)
             ?? throw new InvalidOperationException("O som do computador não informou um formato válido.");
         _nativeMixer = new NativeCaptureMixer(format.SampleRate, format.Channels)
         {
@@ -114,9 +127,9 @@ public partial class MainWindow : Window
             : "O som do computador está ativo.";
         ConnectionText.Text = "Áudio pronto. Abra o link no celular.";
         UpdateModeVisuals();
-        StartAudioProcessing(_systemCapture, _nativeMixer);
+        StartAudioProcessing(_systemCapture, _applicationChannels, _nativeMixer);
         _ = RefreshConnectionInfoAsync();
-        _ = ConnectNativeBridgeAsync(_systemCapture);
+        _ = ConnectNativeBridgeAsync(_systemCapture ?? _applicationChannels[0].Capture);
     }
 
     private void RefreshConnectionButton_Click(object sender, RoutedEventArgs e)
@@ -400,6 +413,106 @@ public partial class MainWindow : Window
         }
     }
 
+    private void RefreshApplicationButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_systemCapture?.IsRunning == true || _applicationChannels.Count > 0)
+        {
+            return;
+        }
+
+        RefreshApplicationSources();
+    }
+
+    private void SeparateApplicationsCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        var enabled = SeparateApplicationsCheckBox.IsChecked == true;
+        ApplicationSourcesPanel.IsEnabled = enabled;
+        ApplicationMixerStatusText.Text = enabled
+            ? "Marque os aplicativos e ajuste os volumes antes de iniciar o áudio."
+            : "Ative a separação para escolher os aplicativos.";
+    }
+
+    private void RefreshApplicationSources()
+    {
+        _applicationOptions.Clear();
+        ApplicationSourcesPanel.Children.Clear();
+        var sources = _processSourceCatalog.Discover();
+
+        foreach (var source in sources)
+        {
+            var selection = new CheckBox
+            {
+                Content = source.DisplayName,
+                Foreground = new SolidColorBrush(Color.FromRgb(217, 230, 255)),
+                VerticalAlignment = VerticalAlignment.Center,
+                IsChecked = false,
+            };
+            var gain = new Slider
+            {
+                Minimum = 0,
+                Maximum = 150,
+                Value = 100,
+                Width = 130,
+                Margin = new Thickness(12, 0, 8, 0),
+                IsEnabled = false,
+            };
+            var value = new TextBlock
+            {
+                Text = "100%",
+                Foreground = new SolidColorBrush(Color.FromRgb(140, 194, 255)),
+                Width = 42,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            selection.Checked += (_, _) => gain.IsEnabled = true;
+            selection.Unchecked += (_, _) => gain.IsEnabled = false;
+            gain.ValueChanged += (_, args) => value.Text = $"{args.NewValue:0}%";
+
+            var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4), LastChildFill = false };
+            DockPanel.SetDock(value, Dock.Right);
+            DockPanel.SetDock(gain, Dock.Right);
+            row.Children.Add(value);
+            row.Children.Add(gain);
+            row.Children.Add(selection);
+            ApplicationSourcesPanel.Children.Add(row);
+            _applicationOptions.Add(new ApplicationSourceOption(source, selection, gain));
+        }
+
+        ApplicationMixerStatusText.Text = sources.Count == 0
+            ? "Nenhum aplicativo com janela foi encontrado. Abra o programa e clique em Atualizar."
+            : $"{sources.Count} aplicativo(s) disponível(is). Aplicativos silenciosos também podem aparecer aqui.";
+    }
+
+    private void StartSelectedApplicationCaptures()
+    {
+        if (!ProcessLoopbackCapabilityDetector.Detect().IsSupported)
+        {
+            throw new PlatformNotSupportedException("A separação por aplicativo exige Windows build 20348 ou superior.");
+        }
+
+        foreach (var option in _applicationOptions.Where(option => option.Selection.IsChecked == true))
+        {
+            var processId = option.Source.ProcessIds.FirstOrDefault();
+            if (processId <= 0)
+            {
+                continue;
+            }
+
+            var capture = WasapiCaptureSource.CreateProcessLoopback(processId, option.Source.Id);
+            capture.CaptureFaulted += Capture_Faulted;
+            try
+            {
+                capture.Start();
+                _applicationChannels.Add(new ApplicationCaptureChannel(option, capture));
+            }
+            catch
+            {
+                capture.CaptureFaulted -= Capture_Faulted;
+                capture.Dispose();
+                throw;
+            }
+        }
+    }
+
     private void StopInputCapture()
     {
         if (_inputCapture is null)
@@ -530,11 +643,11 @@ public partial class MainWindow : Window
         SetTextIfChanged(InputLevelText, includeInput ? FormatLevel(inputPeak) : "Não incluído");
         SetTextIfChanged(OutputLevelText, FormatLevel(outputPeak));
         SetTextIfChanged(OutputSignalText, outputPeak <= 0.00001f ? "sem sinal" : "sinal recebido");
-        SetTextIfChanged(MeterStatusText, _systemCapture?.IsRunning == true
+        SetTextIfChanged(MeterStatusText, _systemCapture?.IsRunning == true || _applicationChannels.Count > 0
             ? (outputPeak <= 0.00001f ? "sem sinal" : "ao vivo")
             : "parado");
 
-        if (_systemCapture?.IsRunning == true && _nativeBridge is not null)
+        if ((_systemCapture?.IsRunning == true || _applicationChannels.Count > 0) && _nativeBridge is not null)
         {
             SetTextIfChanged(ConnectionText, _nativeBridge.IsConnected
                 ? "Áudio ativo. Abra o link no celular."
@@ -542,17 +655,18 @@ public partial class MainWindow : Window
         }
     }
 
-    private void StartAudioProcessing(WasapiCaptureSource capture, NativeCaptureMixer mixer)
+    private void StartAudioProcessing(WasapiCaptureSource? systemCapture, IReadOnlyList<ApplicationCaptureChannel> applicationChannels, NativeCaptureMixer mixer)
     {
         var cancellation = new CancellationTokenSource();
         _audioProcessingCts = cancellation;
         _audioProcessingTask = Task.Run(
-            () => ProcessAudioLoopAsync(capture, mixer, cancellation.Token),
+            () => ProcessAudioLoopAsync(systemCapture, applicationChannels, mixer, cancellation.Token),
             CancellationToken.None);
     }
 
     private async Task ProcessAudioLoopAsync(
-        WasapiCaptureSource systemCapture,
+        WasapiCaptureSource? systemCapture,
+        IReadOnlyList<ApplicationCaptureChannel> applicationChannels,
         NativeCaptureMixer mixer,
         CancellationToken cancellationToken)
     {
@@ -561,23 +675,68 @@ public partial class MainWindow : Window
             while (!cancellationToken.IsCancellationRequested)
             {
                 var processedFrame = false;
+                AudioCaptureFrame? latestInputFrame = null;
 
                 var inputCapture = Volatile.Read(ref _inputCapture);
                 while (inputCapture?.TryRead(out var inputFrame) == true && inputFrame is not null)
                 {
                     Volatile.Write(ref _lastInputPeak, AudioMeter.Measure(inputFrame.Samples).Peak);
                     mixer.AddInput(inputFrame);
+                    latestInputFrame = inputFrame;
                     processedFrame = true;
                 }
 
-                while (systemCapture.TryRead(out var computerFrame) && computerFrame is not null)
+                if (systemCapture is not null)
                 {
-                    Volatile.Write(ref _lastSystemPeak, AudioMeter.Measure(computerFrame.Samples).Peak);
-                    var mixedFrame = mixer.Mix(computerFrame, Volatile.Read(ref _masterGain));
-                    Volatile.Write(ref _lastOutputPeak, AudioMeter.Measure(mixedFrame.Samples).Peak);
-                    AddToLocalMonitor(mixedFrame);
-                    Volatile.Read(ref _nativeBridge)?.TryEnqueue(mixedFrame);
-                    processedFrame = true;
+                    while (systemCapture.TryRead(out var computerFrame) && computerFrame is not null)
+                    {
+                        Volatile.Write(ref _lastSystemPeak, AudioMeter.Measure(computerFrame.Samples).Peak);
+                        var mixedFrame = mixer.Mix(computerFrame, Volatile.Read(ref _masterGain));
+                        PublishMixedFrame(mixedFrame);
+                        processedFrame = true;
+                    }
+                }
+                else
+                {
+                    var channels = new List<MixChannel>();
+                    foreach (var channel in applicationChannels)
+                    {
+                        if (channel.Capture.TryRead(out var frame) && frame is not null)
+                        {
+                            channel.LastPeak = AudioMeter.Measure(frame.Samples).Peak;
+                            channels.Add(new MixChannel(
+                                channel.Option.Source.Id,
+                                frame.Samples,
+                                frame.SampleRate,
+                                frame.Channels,
+                                (float)(channel.Option.Gain.Value / 100d),
+                                channel.Option.Selection.IsChecked != true));
+                        }
+                    }
+
+                    if (latestInputFrame is not null && _includeInput)
+                    {
+                        channels.Add(new MixChannel(
+                            "physical-input",
+                            latestInputFrame.Samples,
+                            latestInputFrame.SampleRate,
+                            latestInputFrame.Channels,
+                            1f,
+                            false));
+                    }
+
+                    if (channels.Count > 0)
+                    {
+                        var result = AudioMixer.Mix(channels, Volatile.Read(ref _masterGain));
+                        Volatile.Write(ref _lastSystemPeak, channels.Max(channel => AudioMeter.Measure(channel.Samples.Span).Peak));
+                        PublishMixedFrame(new AudioCaptureFrame(
+                            "application-mix",
+                            result.Samples,
+                            result.SampleRate,
+                            result.Channels,
+                            Stopwatch.GetTimestamp()));
+                        processedFrame = true;
+                    }
                 }
 
                 if (!processedFrame)
@@ -593,6 +752,13 @@ public partial class MainWindow : Window
         {
             _ = Dispatcher.BeginInvoke(() => SetErrorState("O áudio foi interrompido", exception.Message));
         }
+    }
+
+    private void PublishMixedFrame(AudioCaptureFrame mixedFrame)
+    {
+        Volatile.Write(ref _lastOutputPeak, AudioMeter.Measure(mixedFrame.Samples).Peak);
+        AddToLocalMonitor(mixedFrame);
+        Volatile.Read(ref _nativeBridge)?.TryEnqueue(mixedFrame);
     }
 
     private void StopAudioProcessing()
@@ -804,6 +970,13 @@ public partial class MainWindow : Window
         UpdateModeVisuals();
         _nativeMixer?.ClearInput();
         StopInputCapture();
+
+        foreach (var channel in _applicationChannels)
+        {
+            channel.Capture.CaptureFaulted -= Capture_Faulted;
+            channel.Capture.Dispose();
+        }
+        _applicationChannels.Clear();
     }
 
     private void SetIdleState()
@@ -1026,6 +1199,18 @@ public partial class MainWindow : Window
         || string.Equals(host, "::1", StringComparison.OrdinalIgnoreCase);
 
     private sealed record TransportSession(string? PairingCode, string[]? PhoneUrls);
+
+    private sealed record ApplicationSourceOption(
+        SourceDescriptor Source,
+        CheckBox Selection,
+        Slider Gain);
+
+    private sealed class ApplicationCaptureChannel(ApplicationSourceOption option, WasapiCaptureSource capture)
+    {
+        public ApplicationSourceOption Option { get; } = option;
+        public WasapiCaptureSource Capture { get; } = capture;
+        public float LastPeak { get; set; }
+    }
 
     private static double ToVisualPercent(float peak)
     {

@@ -604,3 +604,29 @@ Recarregar a página do telefone, tocar em `Conectar` e confirmar que o navegado
   20348+ com dois aplicativos reproduzindo sinais distintos.
 - Servidor HTTPS em `0.0.0.0`: `phoneUrls` passou a conter somente
   `192.168.18.210` nesta máquina; a rota LAN `/phone` respondeu `200`.
+
+## 2026-12-26 - mixer por aplicativo e escuta local
+
+### Implementado nesta branch
+
+- A branch `codex/app-mixer` recebeu uma lista visual de aplicativos em
+  `src/AudioLink.Desktop/MainWindow.xaml`, com seleção individual e fader de
+  0-150% por aplicativo.
+- `MainWindow.xaml.cs` agora inicia uma fonte Process Loopback para cada
+  aplicativo selecionado, soma os blocos PCM pelo `AudioMixer`, aplica o ganho
+  de cada canal e publica somente o resultado combinado ao celular.
+- A entrada física escolhida é adicionada ao mesmo mix quando o usuário ativa
+  "Computador + microfone ou interface".
+- A lista agrupa processos pelo catálogo existente. Para grupos com vários
+  PIDs, a captura usa o PID raiz observado; a validação em computador real
+  precisa confirmar Chrome/Opera multiprocesso e ajustar a estratégia se um
+  helper for o processo que efetivamente reproduz o áudio.
+
+### Validação
+
+- `dotnet build .\AudioLink.sln --no-restore`: passou, 0 avisos e 0 erros.
+- A captura física por aplicativo e o isolamento entre dois programas ainda
+  não foram aprovados: este computador usa Windows build 19045, abaixo do
+  mínimo documentado para Process Loopback.
+- A escuta local foi compilada, mas ainda precisa de teste com fones e sinal
+  real no outro computador.
