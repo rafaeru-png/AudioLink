@@ -16,7 +16,7 @@ final ficam no próprio celular.
 ## Baixar e usar
 
 1. Abra a área **Releases** deste repositório e baixe
-   `AudioLink-v0.1.0-win-x64.zip`.
+   `AudioLink-v0.2.0-win-x64.zip`.
 2. Extraia o ZIP para uma pasta local.
 3. Abra `AudioLink.exe`.
 4. Coloque o computador e o celular na mesma rede Wi-Fi.
@@ -41,6 +41,15 @@ As recomendações e limites de segurança estão em [`SECURITY.md`](SECURITY.md
 
 O controle `Volume enviado` altera somente o áudio encaminhado para o celular;
 ele não muda o volume geral do Windows.
+
+## Mixer por aplicativo e monitoramento
+
+Ative `Separar volumes por aplicativo` para marcar aplicativos individualmente
+e ajustar cada fader sem alterar o volume global do Windows. Este modo exige
+Windows build 20348 ou superior; em sistemas antigos, use o som geral.
+
+Marque `Ouvir o áudio enviado neste computador` para monitorar localmente o
+mesmo mix que chega ao celular. Use fones para evitar microfonia.
 
 ## Requisitos da release
 

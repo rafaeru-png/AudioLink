@@ -1,5 +1,21 @@
 # Histórico de versões
 
+## 0.2.0 - mixer por aplicativo
+
+- Lista de aplicativos do usuário com seleção individual e fader de 0-150%.
+- Medidor por canal e soma PCM real antes do envio ao celular.
+- Escuta local opcional do mesmo áudio que é enviado ao celular.
+- Captura isolada baseada na API Process Loopback do Windows.
+
+### Limites conhecidos
+
+- A captura individual exige Windows build 20348 ou superior; em builds
+  anteriores, o mix geral continua disponível.
+- Chrome, Opera e outros aplicativos multiprocesso precisam ser validados no
+  computador específico, pois a seleção representa uma árvore de processo.
+- Esta versão ainda é uma etapa Windows; Android/iOS nativos e USB direto não
+  fazem parte desta release.
+
 ## 0.1.0 — primeira release
 
 - Aplicativo Windows com captura real do som que sai do computador.
