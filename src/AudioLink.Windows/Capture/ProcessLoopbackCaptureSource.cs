@@ -83,18 +83,27 @@ internal sealed class ProcessLoopbackWaveIn : IWaveIn
         {
             await ActivateAsync(cancellationToken).ConfigureAwait(false);
             var client = _client ?? throw new InvalidOperationException("A API não retornou um cliente de áudio.");
-            client.GetMixFormat(out var formatPointer);
+            client.GetMixFormat(out var mixFormatPointer);
             try
             {
-                WaveFormat = WaveFormat.MarshalFromPtr(formatPointer);
+                WaveFormat = WaveFormat.MarshalFromPtr(mixFormatPointer);
             }
             finally
             {
-                Marshal.FreeCoTaskMem(formatPointer);
+                Marshal.FreeCoTaskMem(mixFormatPointer);
             }
 
             var format = MarshalToWaveFormat(WaveFormat);
-            client.Initialize(0, StreamLoopback, 10_000_000, 0, format, Guid.Empty);
+            var formatPointer = Marshal.AllocHGlobal(Marshal.SizeOf<WaveFormatEx>());
+            try
+            {
+                Marshal.StructureToPtr(format, formatPointer, false);
+                client.Initialize(0, StreamLoopback, 10_000_000, 0, formatPointer, Guid.Empty);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(formatPointer);
+            }
             client.GetService(CaptureClientIid, out var capturePointer);
             _captureClient = (IAudioCaptureClientNative)Marshal.GetObjectForIUnknown(capturePointer);
             Marshal.Release(capturePointer);
@@ -256,7 +265,7 @@ internal sealed class ProcessLoopbackWaveIn : IWaveIn
     [ComImport, Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IAudioClientNative
     {
-        void Initialize(int shareMode, uint streamFlags, long bufferDuration, long periodicity, WaveFormatEx format, Guid audioSessionGuid);
+        void Initialize(int shareMode, uint streamFlags, long bufferDuration, long periodicity, IntPtr format, Guid audioSessionGuid);
         void GetBufferSize(out uint bufferSize);
         void GetStreamLatency(out long latency);
         void GetCurrentPadding(out uint padding);
