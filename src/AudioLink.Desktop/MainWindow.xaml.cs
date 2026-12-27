@@ -1,12 +1,16 @@
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using NAudio.Wave;
+using NAudio.CoreAudioApi;
 using AudioLink.Audio.Mixing;
+using AudioLink.Windows;
 using AudioLink.Windows.Capture;
 
 namespace AudioLink.Desktop;
@@ -23,6 +27,8 @@ public partial class MainWindow : Window
     private WasapiCaptureSource? _inputCapture;
     private NativeAudioBridgeClient? _nativeBridge;
     private NativeCaptureMixer? _nativeMixer;
+    private WasapiOut? _monitorOutput;
+    private BufferedWaveProvider? _monitorBuffer;
     private bool _includeInput;
     private bool _loadingInputDevices;
     private bool _ignoringModeChange;
@@ -45,6 +51,7 @@ public partial class MainWindow : Window
             ?? NativeServerUrlTextBox.Text;
 
         LoadInputDevices();
+        UpdateApplicationCaptureAvailability();
         UpdateModeVisuals();
         _ = RefreshConnectionInfoAsync();
 
@@ -568,6 +575,7 @@ public partial class MainWindow : Window
                     Volatile.Write(ref _lastSystemPeak, AudioMeter.Measure(computerFrame.Samples).Peak);
                     var mixedFrame = mixer.Mix(computerFrame, Volatile.Read(ref _masterGain));
                     Volatile.Write(ref _lastOutputPeak, AudioMeter.Measure(mixedFrame.Samples).Peak);
+                    AddToLocalMonitor(mixedFrame);
                     Volatile.Read(ref _nativeBridge)?.TryEnqueue(mixedFrame);
                     processedFrame = true;
                 }
@@ -778,6 +786,14 @@ public partial class MainWindow : Window
         }
     }
 
+    private void UpdateApplicationCaptureAvailability()
+    {
+        var capability = ProcessLoopbackCapabilityDetector.Detect();
+        ApplicationCaptureStatusText.Text = capability.IsSupported
+            ? "Este Windows permite separar aplicativos. A captura nativa está disponível para a próxima etapa de seleção e mixagem por aplicativo."
+            : "Neste computador, o AudioLink envia o som geral. Para separar Opera, REAPER e outros aplicativos, é necessário um Windows compatível com captura individual por aplicativo.";
+    }
+
     private void SetComputerOnlyMode()
     {
         _ignoringModeChange = true;
@@ -792,6 +808,7 @@ public partial class MainWindow : Window
 
     private void SetIdleState()
     {
+        MonitorAudioCheckBox.IsChecked = false;
         NativeCaptureButton.Content = "Iniciar áudio";
         NativeCaptureButton.Background = new SolidColorBrush(Color.FromRgb(45, 131, 255));
         NativeCaptureButton.BorderBrush = new SolidColorBrush(Color.FromRgb(105, 167, 255));
@@ -821,6 +838,7 @@ public partial class MainWindow : Window
     private void StopNativeCapture()
     {
         StopAudioProcessing();
+        StopLocalMonitor();
 
         var bridge = _nativeBridge;
         _nativeBridge = null;
@@ -841,6 +859,78 @@ public partial class MainWindow : Window
         }
 
         _nativeMixer = null;
+    }
+
+    private void MonitorAudioCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_systemCapture?.Format is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (MonitorAudioCheckBox.IsChecked == true)
+            {
+                StartLocalMonitor(_systemCapture.Format);
+            }
+            else
+            {
+                StopLocalMonitor();
+            }
+        }
+        catch (Exception exception)
+        {
+            MonitorAudioCheckBox.IsChecked = false;
+            StopLocalMonitor();
+            SetErrorState("Nao foi possivel ativar a escuta", exception.Message);
+        }
+    }
+
+    private void StartLocalMonitor(NAudio.Wave.WaveFormat sourceFormat)
+    {
+        StopLocalMonitor();
+        var monitorFormat = NAudio.Wave.WaveFormat.CreateIeeeFloatWaveFormat(sourceFormat.SampleRate, sourceFormat.Channels);
+        _monitorBuffer = new BufferedWaveProvider(monitorFormat)
+        {
+            DiscardOnBufferOverflow = true,
+            BufferDuration = TimeSpan.FromMilliseconds(250),
+        };
+        _monitorOutput = new WasapiOut(AudioClientShareMode.Shared, 30);
+        _monitorOutput.Init(_monitorBuffer);
+        _monitorOutput.Play();
+        NativeCaptureText.Text = "Audio enviado e escuta local ativados.";
+    }
+
+    private void AddToLocalMonitor(AudioCaptureFrame frame)
+    {
+        var buffer = Volatile.Read(ref _monitorBuffer);
+        if (buffer is null || frame.Samples.Length == 0)
+        {
+            return;
+        }
+
+        var bytes = MemoryMarshal.AsBytes(frame.Samples.AsSpan());
+        buffer.AddSamples(bytes.ToArray(), 0, bytes.Length);
+    }
+
+    private void StopLocalMonitor()
+    {
+        var output = Interlocked.Exchange(ref _monitorOutput, null);
+        Interlocked.Exchange(ref _monitorBuffer, null);
+        if (output is null)
+        {
+            return;
+        }
+
+        try
+        {
+            output.Stop();
+        }
+        finally
+        {
+            output.Dispose();
+        }
     }
 
     protected override void OnClosed(EventArgs e)

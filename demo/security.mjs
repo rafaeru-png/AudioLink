@@ -13,6 +13,37 @@ export function isLoopbackAddress(address) {
     || address === '::ffff:127.0.0.1';
 }
 
+/**
+ * Accept only private IPv4 ranges that can normally be reached by another
+ * device on the same LAN. Virtual adapters, link-local addresses and public
+ * or VPN addresses must not be advertised as the phone URL.
+ */
+export function isPrivateLanIPv4(address) {
+  if (typeof address !== 'string') return false;
+  const octets = address.split('.').map(Number);
+  if (octets.length !== 4 || octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)) {
+    return false;
+  }
+
+  const [first, second] = octets;
+  return first === 10
+    || (first === 172 && second >= 16 && second <= 31)
+    || (first === 192 && second === 168);
+}
+
+export function sortLanAddresses(addresses) {
+  return [...new Set(addresses.filter(isPrivateLanIPv4))].sort((left, right) => {
+    const leftOctets = left.split('.').map(Number);
+    const rightOctets = right.split('.').map(Number);
+    // Home/office Wi-Fi commonly uses 192.168.x.x. Prefer it when several
+    // private adapters are present so the generated link is useful by default.
+    const familyRank = (octets) => octets[0] === 192 ? 0 : octets[0] === 10 ? 1 : 2;
+    const familyDifference = familyRank(leftOctets) - familyRank(rightOctets);
+    if (familyDifference !== 0) return familyDifference;
+    return left.localeCompare(right, undefined, { numeric: true });
+  });
+}
+
 export function matchesPairingCode(candidate, expected) {
   if (typeof candidate !== 'string' || typeof expected !== 'string') return false;
   const candidateBytes = Buffer.from(candidate, 'utf8');

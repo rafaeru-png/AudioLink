@@ -8,7 +8,7 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachSignaling } from './signaling.mjs';
 import { attachNativeAudio } from './native-audio.mjs';
-import { isLoopbackAddress } from './security.mjs';
+import { isLoopbackAddress, sortLanAddresses } from './security.mjs';
 
 const root = resolve(join(fileURLToPath(new URL('.', import.meta.url))));
 const portArgumentIndex = process.argv.indexOf('--port');
@@ -183,7 +183,7 @@ function getLanAddresses() {
       }
     }
   }
-  return [...new Set(addresses)];
+  return sortLanAddresses(addresses);
 }
 
 function canAdvertiseLan(bindHost) {

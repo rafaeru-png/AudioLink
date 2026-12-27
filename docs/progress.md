@@ -550,3 +550,57 @@ Recarregar a página do telefone, tocar em `Conectar` e confirmar que o navegado
 - O GitHub confirmou o mesmo tamanho do ZIP e o mesmo SHA-256 local:
   `01867346ea862acd03523c1a90cd9465eeb35a33737b6b5833d7f32188d99716`.
 - A release é pública, não é rascunho e não é marcada como pre-release.
+-
+## 2026-12-26 — correção do link de rede e diagnóstico de fontes
+
+### Implementado
+
+- `demo/security.mjs` agora aceita e ordena somente endereços IPv4 privados
+  (`10.x`, `172.16–31.x` e `192.168.x`), priorizando `192.168.x` quando há
+  várias interfaces. Endereços virtuais, públicos e link-local não são mais
+  enviados como link do celular.
+- `demo/server.mjs` passou a usar esse filtro ao montar `phoneUrls`.
+- `tests/security.test.mjs` ganhou cobertura para o endereço que apareceu no
+  relato (`25.0.255.13`) e para o endereço Wi-Fi real desta máquina
+  (`192.168.18.210`).
+- A tela do Windows passou a informar claramente que o build atual envia o
+  mix geral e não finge oferecer volume separado por aplicativo quando a API
+  de captura individual não está disponível.
+
+### Causa confirmada da falha de conexão
+
+- A máquina tinha `192.168.18.210` na interface Wi-Fi privada.
+- O link enviado ao celular apontava para `25.0.255.13`, que não pertence a uma
+  faixa IPv4 privada comum da rede Wi-Fi. O celular, portanto, tentou uma rota
+  que não chegava ao servidor e apresentou `ERR_CONNECTION_TIMED_OUT`.
+- Após a correção, o servidor gerou `https://192.168.18.210:<porta>/phone` e o
+  endpoint `/phone` respondeu `200` pela interface LAN.
+
+### Limitação real da separação por aplicativo
+
+- A versão atual ainda captura `WasapiLoopbackCapture`, que é o mix geral do
+  endpoint do Windows; ela não captura Opera e REAPER em canais independentes.
+- Foi adicionada uma base nativa `ProcessLoopbackWaveIn` em
+  `src/AudioLink.Windows/Capture/ProcessLoopbackCaptureSource.cs`, usando
+  `ActivateAudioInterfaceAsync` e a API oficial de Process Loopback. Ela está
+  exposta por `WasapiCaptureSource.CreateProcessLoopback` e exige Windows build
+  20348 ou superior. A ligação dos canais à UI de seleção continua pendente;
+  não é apresentada como concluída.
+- A escuta local foi implementada no desktop com `WasapiOut` e
+  `BufferedWaveProvider`. Ela reproduz o mesmo PCM do master enviado ao celular,
+  tem buffer limitado de 250 ms e não altera o volume global do Windows. A
+  validação física com fones ainda está pendente.
+- Esta máquina está no Windows build 19045. A implementação de captura por
+  aplicativo precisa da API Process Loopback em um Windows compatível; não foi
+  substituída por uma animação de UI nem por alteração do volume global.
+
+### Comprovado
+
+- `npm.cmd test`: 12 testes passaram.
+- `dotnet build .\AudioLink.sln --no-restore`: sucesso, 0 avisos e 0 erros.
+- A captura Process Loopback não foi executada neste computador: o ambiente de
+  desenvolvimento está em Windows build 19045, abaixo do mínimo documentado para
+  a API. O código foi compilado, mas o teste de isolamento real exige Windows
+  20348+ com dois aplicativos reproduzindo sinais distintos.
+- Servidor HTTPS em `0.0.0.0`: `phoneUrls` passou a conter somente
+  `192.168.18.210` nesta máquina; a rota LAN `/phone` respondeu `200`.

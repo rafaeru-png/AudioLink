@@ -57,6 +57,22 @@ public sealed class WasapiCaptureSource : IDisposable
         new(sourceId, static () => new WasapiLoopbackCapture());
 
     /// <summary>
+    /// Cria uma fonte isolada para um aplicativo e seus processos filhos.
+    /// Não usa o mix geral do Windows. O Windows precisa oferecer Process
+    /// Loopback; em versões antigas o Start falha explicitamente.
+    /// </summary>
+    public static WasapiCaptureSource CreateProcessLoopback(int processId, string sourceId)
+    {
+        if (processId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(processId));
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceId);
+        return new WasapiCaptureSource(sourceId, () => new ProcessLoopbackWaveIn(processId));
+    }
+
+    /// <summary>
     /// Cria uma captura de entrada WASAPI para uma interface/microfone ativo.
     /// ASIO nativo não passa por esta classe e será uma integração separada.
     /// </summary>

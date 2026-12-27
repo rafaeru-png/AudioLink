@@ -171,6 +171,26 @@
                         </StackPanel>
                     </Border>
 
+                    <Border Background="#0B1220"
+                            BorderBrush="#243653"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="14"
+                            Margin="0,16,0,0">
+                        <StackPanel>
+                            <TextBlock Text="VOLUMES POR APLICATIVO"
+                                       Foreground="#8CC2FF"
+                                       FontSize="10"
+                                       FontWeight="Bold" />
+                            <TextBlock x:Name="ApplicationCaptureStatusText"
+                                       Text="Verificando suporte deste computador..."
+                                       Foreground="#BBD4ED"
+                                       FontSize="11"
+                                       Margin="0,6,0,0"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
                     <Border Background="{StaticResource PanelBackground}"
                             BorderBrush="{StaticResource PanelBorder}"
                             BorderThickness="1"
@@ -230,6 +250,18 @@
                                            FontSize="11"
                                            TextWrapping="Wrap" />
                             </Border>
+                            <CheckBox x:Name="MonitorAudioCheckBox"
+                                      Content="Ouvir o audio enviado neste computador"
+                                      Foreground="#D9E6FF"
+                                      FontSize="12"
+                                      Margin="0,14,0,0"
+                                      Checked="MonitorAudioCheckBox_Changed"
+                                      Unchecked="MonitorAudioCheckBox_Changed" />
+                            <TextBlock Text="Use fones de ouvido para evitar microfonia. O retorno e uma copia do mesmo mix enviado ao celular."
+                                       Foreground="{StaticResource TextDim}"
+                                       FontSize="10"
+                                       Margin="22,5,0,0"
+                                       TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

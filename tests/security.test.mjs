@@ -3,9 +3,11 @@ import test from 'node:test';
 
 import {
   createPairingGuard,
+  isPrivateLanIPv4,
   isLoopbackAddress,
   isSameOriginRequest,
   matchesPairingCode,
+  sortLanAddresses,
 } from '../demo/security.mjs';
 
 test('compara o código de pareamento sem aceitar tamanho diferente', () => {
@@ -40,4 +42,16 @@ test('bloqueia tentativas repetidas de código inválido por janela curta', () =
   assert.equal(guard.isBlocked('192.168.1.20'), true);
   guard.clear('192.168.1.20');
   assert.equal(guard.isBlocked('192.168.1.20'), false);
+});
+
+test('publica somente enderecos IPv4 privados e prioriza a rede Wi-Fi comum', () => {
+  assert.equal(isPrivateLanIPv4('192.168.18.210'), true);
+  assert.equal(isPrivateLanIPv4('10.0.0.4'), true);
+  assert.equal(isPrivateLanIPv4('172.16.0.8'), true);
+  assert.equal(isPrivateLanIPv4('25.0.255.13'), false);
+  assert.equal(isPrivateLanIPv4('169.254.17.196'), false);
+  assert.deepEqual(
+    sortLanAddresses(['10.0.0.4', '192.168.18.210', '25.0.255.13', '192.168.1.2']),
+    ['192.168.1.2', '192.168.18.210', '10.0.0.4'],
+  );
 });
