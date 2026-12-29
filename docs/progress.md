@@ -700,3 +700,32 @@ roteador/Wi-Fi, normalmente isolamento de clientes ou rede de visitantes.
   mínimo documentado para Process Loopback.
 - A escuta local foi compilada, mas ainda precisa de teste com fones e sinal
   real no outro computador.
+
+## 2026-12-29 — auditoria geral, correções do mixer por aplicativo e compatibilidade multi-dispositivo
+
+### Requisitos tratados
+
+- DESK-02 / DESK-04 / DESK-05: correção de bugs críticos no Process Loopback, ciclo de vida e thread-safety do mixer por aplicativo, escuta local e dimensões mínimas da janela WPF.
+- NET-01 / NET-02 / MOB-01: compatibilidade multi-dispositivo (múltiplos celulares simultâneos, reconexão sem recarregar, alternância de câmera frontal/traseira, Wake Lock, re-amostragem no `AudioWorklet`, Web Share API para iOS/Android e layout em paisagem).
+
+### Arquivos alterados
+
+- `src/AudioLink.Windows/Capture/ProcessLoopbackCaptureSource.cs`
+- `src/AudioLink.Desktop/MainWindow.xaml` e `src/AudioLink.Desktop/MainWindow.xaml.cs`
+- `demo/signaling.mjs`, `demo/native-audio.mjs`, `demo/pcm-worklet.js`
+- `demo/phone.html`, `demo/phone.css`, `demo/phone.js`
+- `tests/native-audio.test.mjs`
+- `README.md`, `CHANGELOG.md` e `docs/progress.md`
+
+### Comprovado
+
+- `.\.tools\dotnet\dotnet.exe build .\AudioLink.sln --no-restore`: sucesso, 0 avisos e 0 erros (Windows 10 build 19045, .NET SDK 8.0.428).
+- `node --check` passou em `demo/signaling.mjs`, `demo/native-audio.mjs`, `demo/pcm-worklet.js` e `demo/phone.js`.
+- `npm.cmd test`: 13/13 testes passaram, incluindo o novo teste de broadcast simultâneo para múltiplos celulares e notificação `native-ended`.
+- Simulação ao vivo contra `demo/server.mjs`: confirmou 2 celulares simultâneos recebendo `format`, PCM idêntico sem derrubar o primeiro aparelho, propagação imediata de `native-ended` ao encerrar a fonte nativa e proteção `429` após 6 códigos inválidos.
+
+### Pendente (validação física)
+
+- Execução real de Process Loopback em Windows 11 / build 20348+ (host atual está em build 19045).
+- Teste físico em Android e iPhone reais para confirmar câmera frontal/traseira, Wake Lock, Web Share API, taxa de quadros e sincronização A/V do arquivo gravado.
+- Push dos commits locais em `main` para o GitHub e empacotamento/publicação de nova release (ex.: `v0.2.4`).

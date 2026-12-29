@@ -15,15 +15,15 @@ final ficam no próprio celular.
 
 ## Baixar e usar
 
-1. Abra a área **Releases** deste repositório e baixe
-   `AudioLink-v0.2.0-win-x64.zip`.
+1. Abra a área **Releases** deste repositório e baixe o pacote mais recente
+   (`AudioLink-vX.Y.Z-win-x64.zip`).
 2. Extraia o ZIP para uma pasta local.
 3. Abra `AudioLink.exe`.
 4. Coloque o computador e o celular na mesma rede Wi-Fi.
-5. Escolha o áudio, clique em `Iniciar áudio` e abra no celular o link exibido
-   pelo programa.
-6. No celular, informe o código, autorize a câmera, toque em `Conectar` e
-   depois em `Iniciar gravação`.
+5. Escolha o áudio, clique em `Iniciar áudio` e abra no celular o link (ou
+   escaneie o QR Code) exibido pelo programa.
+6. No celular, informe o código (já preenchido pelo link/QR), autorize a câmera,
+   toque em `Conectar` e depois em `Iniciar gravação`.
 
 O pacote Windows já inclui o runtime do .NET e uma cópia do Node.js usada pelo
 servidor local. Para usar a release, não é necessário instalar esses componentes
@@ -135,19 +135,37 @@ Se ainda não abrir, confirme que os aparelhos não estão em rede de visitantes
 ou com isolamento de clientes. O endereço correto deve começar com `192.168.x.x`,
 `10.x.x.x` ou `172.16.x.x` até `172.31.x.x`.
 
-## QR Code de conexÃ£o
+## QR Code de conexão
 
-Quando o link estiver pronto, o AudioLink tambÃ©m mostra um QR Code. No celular,
-abra a cÃ¢mera e aponte para o cÃ³digo; ele contÃ©m exatamente o mesmo endereÃ§o
-seguro exibido no campo de conexÃ£o. O QR Ã© gerado no prÃ³prio PC e nÃ£o usa
-serviÃ§o externo.
+Quando o link estiver pronto, o AudioLink também mostra um QR Code. No celular,
+abra a câmera e aponte para o código; ele contém exatamente o mesmo endereço
+seguro exibido no campo de conexão. O QR é gerado no próprio PC e não usa
+serviço externo.
 
 ## Tutorial dentro do programa
 
 Na primeira abertura, o AudioLink mostra um tutorial com o passo a passo de
-preparaÃ§Ã£o do Ã¡udio, conexÃ£o pelo QR Code e gravaÃ§Ã£o. Depois, ele fica
-disponÃ­vel no botÃ£o `Tutorial` no topo da janela. O tutorial nÃ£o altera as
-configuraÃ§Ãµes e pode ser fechado a qualquer momento.
+preparação do áudio, conexão pelo QR Code e gravação. Depois, ele fica
+disponível no botão `Tutorial` no topo da janela. O tutorial não altera as
+configurações e pode ser fechado a qualquer momento.
+
+## Suporte multi-dispositivo no celular
+
+- **Múltiplos aparelhos na mesma sessão**: até 4 celulares ou tablets na mesma
+  rede local podem receber o mesmo áudio do PC simultaneamente sem derrubar a
+  conexão uns dos outros.
+- **Reconexão sem recarregar**: se a conexão cair ou o áudio do PC for
+  reiniciado, o botão `Reconectar` restabelece o fluxo reaproveitando a câmera
+  já autorizada.
+- **Câmera frontal e traseira**: use `Alternar câmera` antes de iniciar a
+  gravação.
+- **Tela ativa e compatibilidade de áudio**: a página solicita *Screen Wake
+  Lock* durante a sessão para evitar que a tela apague, e o `AudioWorklet` faz
+  re-amostragem automática quando o aparelho opera em taxa diferente (ex.:
+  44,1 kHz vs. 48 kHz).
+- **Salvar no Android e iOS**: além do botão `Baixar gravação`, aparelhos com
+  suporte à Web Share API exibem `Compartilhar / Salvar` para enviar o vídeo
+  direto para a galeria/arquivos.
 
 ## Estado conhecido
 
@@ -155,17 +173,32 @@ Já está implementado e verificável:
 
 - captura real da saída geral do computador;
 - captura de uma entrada física WASAPI e soma ao áudio do PC;
-- medidores de nível e volume final no programa Windows;
-- pareamento por código e envio direto de PCM pela rede local;
-- câmera, indicador de gravação, contador e download no celular;
-- pacote Windows autocontido para a primeira release.
+- medidores de nível, volume final e escuta local no programa Windows;
+- base corrigida do mixer por aplicativo (Process Loopback, thread-safety de
+  ganho/seleção, envio pela ponte e descarte de canais);
+- janela desktop ajustada para telas menores (`760×540` mínimo);
+- pareamento por código/QR Code e envio direto de PCM pela rede local para até
+  4 dispositivos simultâneos;
+- câmera (frontal/traseira), indicador de gravação, contador, Wake Lock,
+  download e compartilhamento no celular;
+- diagnóstico de rede (`Testar conexão`), liberação de firewall privada e
+  tutorial de primeira execução;
+- pacote Windows autocontido para release.
 
 Ainda depende de validação em aparelhos e cenários reais:
 
-- taxa de quadros e sincronização A/V no arquivo final em Android e iPhone;
-- latência, perda de pacotes e deriva em diferentes redes;
-- captura isolada por aplicativo, ASIO, USB direto e aplicativos nativos;
-- biblioteca/galeria nativa e instalador assinado.
+- captura isolada por aplicativo em Windows 11 / build 20348+ real (o ambiente
+  de desenvolvimento está em Windows 10 build 19045);
+- taxa de quadros, certificado HTTPS local e sincronização A/V no arquivo final
+  em Android e iPhone físicos;
+- latência, perda de pacotes e deriva em diferentes redes Wi-Fi;
+- ASIO, USB direto, aplicativos nativos Android/iOS, biblioteca/galeria nativa e
+  instalador assinado.
+
+> **Status Git / Handoff**: há commits locais na branch `main` à frente de
+> `v0.2.3` com as correções da auditoria desktop e multi-dispositivo (testados
+> com `dotnet build` e `npm.cmd test`, 13/13 aprovados), prontos para revisão,
+> push e geração de nova release no GitHub.
 
 Esses limites são mantidos explícitos para não confundir uma medição visual ou
 um teste de rede local com suporte universal. A especificação completa está em

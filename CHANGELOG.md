@@ -1,19 +1,37 @@
 # Histórico de versões
 
-## PrÃ³xima release - tutorial de primeira execuÃ§Ã£o
+## Próxima release (local) - auditoria desktop e usabilidade multi-dispositivo
+
+- **Desktop / Process Loopback**: corrigida atribuição do cliente COM em
+  `ProcessLoopbackWaveIn`, flag `AUDCLNT_STREAMFLAGS_LOOPBACK` (`0x00020000`) e
+  inicialização direta do formato sem `GetMixFormat`.
+- **Mixer por aplicativo**: leitura thread-safe de ganho/seleção fora da UI
+  thread, envio ativo pela ponte `NativeAudioBridgeClient`, limpeza correta de
+  canais ao parar e suporte à escuta local no modo por aplicativo.
+- **Interface Windows**: janela redimensionável até `760×540` (compatível com
+  notebooks 1366×768 em 125%–150% DPI) e correção de acentuação/mojibake.
+- **Mobile multi-dispositivo**: suporte simultâneo a até 4 celulares/tablets
+  sem desconectar o aparelho anterior, reconexão limpa reaproveitando a câmera,
+  botão `Alternar câmera` (frontal/traseira), *Screen Wake Lock*, botão
+  `Compartilhar / Salvar` (Web Share API para iOS/Android), re-amostragem no
+  `AudioWorklet` (44,1 kHz / 48 kHz) e ajuste de layout em paisagem.
+- **Transporte**: encerramento imediato em conexões TCP `end` para propagar
+  `native-ended` sem atraso.
+
+## 0.2.3 - tutorial de primeira execução
 
 - Tutorial guiado em quatro etapas na primeira abertura do programa.
-- BotÃ£o `Tutorial` permanente para consultar novamente as instruÃ§Ãµes.
-- OrientaÃ§Ãµes sobre Ã¡udio, QR Code, permissÃ£o de cÃ¢mera, gravaÃ§Ã£o e soluÃ§Ã£o
-  de problemas bÃ¡sicos.
+- Botão `Tutorial` permanente para consultar novamente as instruções.
+- Orientações sobre áudio, QR Code, permissão de câmera, gravação e solução
+  de problemas básicos.
 
-## 0.2.2 - QR Code de conexÃ£o
+## 0.2.2 - QR Code de conexão
 
 - A janela do AudioLink gera um QR Code a partir do mesmo link LAN seguro
-  mostrado no campo de conexÃ£o.
-- O QR Code sÃ³ aparece quando o servidor encontra um endereÃ§o privado vÃ¡lido;
-  ele nÃ£o usa serviÃ§o externo nem envia o link para a nuvem.
-- A imagem Ã© gerada localmente e a dependÃªncia Ã© incluÃ­da no pacote Windows.
+  mostrado no campo de conexão.
+- O QR Code só aparece quando o servidor encontra um endereço privado válido;
+  ele não usa serviço externo nem envia o link para a nuvem.
+- A imagem é gerada localmente e a dependência é incluída no pacote Windows.
 
 ## 0.2.0 - mixer por aplicativo
 
