@@ -10,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="QRCoder" Version="1.6.0" />
     <ProjectReference Include="..\AudioLink.Core\AudioLink.Core.csproj" />
     <ProjectReference Include="..\AudioLink.Audio\AudioLink.Audio.csproj" />
     <ProjectReference Include="..\AudioLink.Windows\AudioLink.Windows.csproj" />

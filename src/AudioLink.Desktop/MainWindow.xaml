@@ -273,6 +273,26 @@
                                        Margin="0,8,0,12"
                                        TextWrapping="Wrap" />
 
+                            <Border Background="White"
+                                    BorderBrush="#35506D"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="10"
+                                    HorizontalAlignment="Center"
+                                    Margin="0,0,0,8">
+                                <Image x:Name="PhoneQrCodeImage"
+                                       Width="180"
+                                       Height="180"
+                                       Stretch="Uniform"
+                                       Visibility="Collapsed" />
+                            </Border>
+                            <TextBlock Text="Aponte a câmera do celular para este QR Code."
+                                       Foreground="{StaticResource TextDim}"
+                                       FontSize="10"
+                                       HorizontalAlignment="Center"
+                                       Margin="0,0,0,12"
+                                       TextWrapping="Wrap" />
+
                             <Grid Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />

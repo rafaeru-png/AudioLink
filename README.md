@@ -135,6 +135,13 @@ Se ainda não abrir, confirme que os aparelhos não estão em rede de visitantes
 ou com isolamento de clientes. O endereço correto deve começar com `192.168.x.x`,
 `10.x.x.x` ou `172.16.x.x` até `172.31.x.x`.
 
+## QR Code de conexÃ£o
+
+Quando o link estiver pronto, o AudioLink tambÃ©m mostra um QR Code. No celular,
+abra a cÃ¢mera e aponte para o cÃ³digo; ele contÃ©m exatamente o mesmo endereÃ§o
+seguro exibido no campo de conexÃ£o. O QR Ã© gerado no prÃ³prio PC e nÃ£o usa
+serviÃ§o externo.
+
 ## Estado conhecido
 
 Já está implementado e verificável:

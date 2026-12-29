@@ -634,6 +634,28 @@ Executar o programa no computador do usuário, clicar em `Testar conexão`, usar
 teste do PC passar e o telefone continuar sem acesso, o bloqueio está no
 roteador/Wi-Fi, normalmente isolamento de clientes ou rede de visitantes.
 
+## 2026-12-29 - QR Code para pareamento
+
+### Implementado nesta branch
+
+- A janela Windows gera um QR Code local usando exatamente o `phoneUrl` LAN
+  seguro retornado pela sessÃ£o do AudioLink.
+- O QR sÃ³ fica visÃ­vel depois que o servidor encontrou um endereÃ§o privado e Ã©
+  removido quando a sessÃ£o nÃ£o estÃ¡ disponÃ­vel.
+- A geraÃ§Ã£o usa a biblioteca QRCoder como dependÃªncia NuGet fixada e o pacote
+  autocontido inclui todos os arquivos necessÃ¡rios; o usuÃ¡rio final nÃ£o precisa
+  instalar .NET, Node ou a biblioteca separadamente.
+
+### ValidaÃ§Ã£o
+
+- `dotnet restore .\\AudioLink.sln`: passou.
+- `dotnet build .\\AudioLink.sln --no-restore`: passou, 0 avisos e 0 erros.
+- `npm.cmd test`: passou, 12 testes.
+- `git diff --check`: passou.
+- A renderizaÃ§Ã£o em aparelho celular ainda depende de validaÃ§Ã£o fÃ­sica; o QR
+  Ã© apenas uma forma de abrir o mesmo link e nÃ£o contorna firewall ou isolamento
+  do Wi-Fi.
+
 ## 2026-12-26 - mixer por aplicativo e escuta local
 
 ### Implementado nesta branch

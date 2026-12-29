@@ -8,8 +8,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using System.Windows.Media.Imaging;
 using NAudio.Wave;
 using NAudio.CoreAudioApi;
+using QRCoder;
 using AudioLink.Audio.Mixing;
 using AudioLink.Core.Models;
 using AudioLink.Windows;
@@ -193,6 +195,8 @@ public partial class MainWindow : Window
             {
                 PairingCodeText.Text = session?.PairingCode ?? "indisponível";
                 PhoneUrlTextBox.Text = phoneUrl;
+                PhoneQrCodeImage.Source = CreateQrCodeImage(phoneUrl);
+                PhoneQrCodeImage.Visibility = Visibility.Visible;
                 CopyPhoneLinkButton.IsEnabled = true;
                 if (_systemCapture?.IsRunning != true)
                 {
@@ -210,6 +214,8 @@ public partial class MainWindow : Window
             {
                 PairingCodeText.Text = "indisponível";
                 PhoneUrlTextBox.Text = "Inicie o servidor local para gerar o link";
+                PhoneQrCodeImage.Source = null;
+                PhoneQrCodeImage.Visibility = Visibility.Collapsed;
                 CopyPhoneLinkButton.IsEnabled = false;
                 if (_systemCapture?.IsRunning != true)
                 {
@@ -1290,6 +1296,21 @@ public partial class MainWindow : Window
         {
             Timeout = TimeSpan.FromSeconds(3),
         };
+    }
+
+    private static BitmapImage CreateQrCodeImage(string text)
+    {
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode(text, QRCodeGenerator.ECCLevel.M);
+        var png = new PngByteQRCode(data).GetGraphic(8);
+        using var stream = new MemoryStream(png);
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.StreamSource = stream;
+        image.EndInit();
+        image.Freeze();
+        return image;
     }
 
     private static void LogStartupFailure(Exception exception)

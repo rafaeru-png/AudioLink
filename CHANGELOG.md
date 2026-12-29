@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## PrÃ³xima release - QR Code de conexÃ£o
+
+- A janela do AudioLink gera um QR Code a partir do mesmo link LAN seguro
+  mostrado no campo de conexÃ£o.
+- O QR Code sÃ³ aparece quando o servidor encontra um endereÃ§o privado vÃ¡lido;
+  ele nÃ£o usa serviÃ§o externo nem envia o link para a nuvem.
+- A imagem Ã© gerada localmente e a dependÃªncia Ã© incluÃ­da no pacote Windows.
+
 ## 0.2.0 - mixer por aplicativo
 
 - Lista de aplicativos do usuário com seleção individual e fader de 0-150%.
