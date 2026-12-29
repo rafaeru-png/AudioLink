@@ -203,9 +203,11 @@ Ainda depende de validação em aparelhos e cenários reais:
   instalador assinado.
 
 > **Status Git / Handoff**: há commits locais na branch `main` à frente de
-> `v0.2.3` com as correções da auditoria desktop e multi-dispositivo (testados
-> com `dotnet build` e `npm.cmd test`, 13/13 aprovados), prontos para revisão,
-> push e geração de nova release no GitHub.
+> `v0.2.3` com as correções da auditoria desktop, multi-dispositivo e da ponte
+> PCM (`áudio do PC: aguardando` — fatiamento de 16 KB, backpressure Wi-Fi/TLS
+> e auto-reconexão da ponte nativa; validados com `dotnet build` e
+> `npm.cmd test`, 13/13 aprovados), prontos para revisão, push e geração de nova
+> release no GitHub.
 
 Esses limites são mantidos explícitos para não confundir uma medição visual ou
 um teste de rede local com suporte universal. A especificação completa está em

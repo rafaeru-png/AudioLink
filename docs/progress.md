@@ -735,3 +735,20 @@ roteador/Wi-Fi, normalmente isolamento de clientes ou rede de visitantes.
 - Execução real de Process Loopback em Windows 11 / build 20348+ (host atual está em build 19045).
 - Teste físico em Android e iPhone reais para confirmar câmera frontal/traseira, Wake Lock, Web Share API, taxa de quadros e sincronização A/V do arquivo gravado.
 - Push dos commits locais em `main` para o GitHub e empacotamento/publicação de nova release (ex.: `v0.2.4`).
+
+## 2026-12-29 — correção do sintoma "áudio do PC: aguardando" no celular com PC capturando
+
+### Causas raiz identificadas
+
+1. `NativeAudioBridgeClient.TryEnqueue` enviava o bloco WASAPI inteiro sem fatiar; em dispositivos a 96/192 kHz ou buffers > 64 KB, `demo/native-audio.mjs` encerrava a ponte com `1009 Bloco PCM excede o limite`.
+2. `demo/signaling.mjs` encerrava o WebSocket do celular com `1013 Conexão lenta` no primeiro `socket.write() === false` (limite padrão de apenas 16 KB do Node), frequente em rajadas PCM sobre TLS/Wi-Fi.
+3. `MainWindow.ConnectNativeBridgeAsync` engolia exceções sem logar e não reconectava a ponte nativa após falha inicial ou queda (`NativeBridge_Faulted`), mantendo o medidor do PC ativo enquanto o celular ficava preso em `áudio do PC: aguardando`.
+4. Na release publicada `v0.2.3`, o modo `Separar volumes por aplicativo` também descartava a ponte (`ReferenceEquals(_systemCapture, capture)`), já corrigido no commit `afe2260`.
+
+### Correções aplicadas e validadas
+
+- `src/AudioLink.Windows/Capture/NativeAudioBridgeClient.cs`: fatiamento de `AudioCaptureFrame` em pacotes de até 16 KB alinhados ao tamanho do frame PCM.
+- `demo/native-audio.mjs`: limite `MAX_NATIVE_AUDIO_BYTES` ajustado para 256 KB.
+- `demo/signaling.mjs`: backpressure ajustado para descartar excesso acima de 128 KB e desconectar apenas acima de 512 KB acumulados.
+- `src/AudioLink.Desktop/MainWindow.xaml.cs`: log de erro via `LogStartupFailure` e reconexão automática da ponte nativa (até 4 tentativas com backoff) tanto na conexão inicial quanto em `NativeBridge_Faulted`.
+- Validação: `dotnet build .\AudioLink.sln --no-restore` (0 avisos, 0 erros) e `npm.cmd test` (13/13 aprovados).

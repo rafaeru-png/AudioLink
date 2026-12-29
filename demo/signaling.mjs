@@ -284,11 +284,16 @@ class JsonWebSocketPeer {
       header[1] = 127;
       header.writeBigUInt64BE(BigInt(length), 2);
     }
-    const canContinue = this.socket.write(Buffer.concat([header, payload]));
-    if (!canContinue && opcode === 0x2) {
-      this.close(1013, 'Conexão lenta');
+    if (opcode === 0x2) {
+      if (this.socket.writableLength > 512 * 1024) {
+        this.close(1013, 'Conexão lenta');
+        return false;
+      }
+      if (this.socket.writableLength > 128 * 1024) {
+        return false;
+      }
     }
-    return canContinue;
+    return this.socket.write(Buffer.concat([header, payload]));
   }
 
   sendBinary(payload) {

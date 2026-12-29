@@ -1021,39 +1021,66 @@ public partial class MainWindow : Window
 
     private async Task ConnectNativeBridgeAsync(WasapiCaptureSource capture)
     {
-        try
+        const int maxAttempts = 4;
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
         {
-            var format = capture.Format
-                ?? throw new InvalidOperationException("O som do computador ainda não está pronto.");
-            if (!Uri.TryCreate(NativeServerUrlTextBox.Text.Trim(), UriKind.Absolute, out var serverUri))
-            {
-                throw new UriFormatException("Confira o endereço do AudioLink.");
-            }
-
-            await EnsureLocalServerAsync(serverUri);
-            var bridge = new NativeAudioBridgeClient();
-            bridge.Faulted += NativeBridge_Faulted;
-            bridge.ControlReceived += NativeBridge_ControlReceived;
-            await bridge.ConnectAsync(serverUri, capture.SourceId, format.SampleRate, format.Channels);
-
             var isActiveCapture = ReferenceEquals(_systemCapture, capture)
                 || _applicationChannels.Any(channel => ReferenceEquals(channel.Capture, capture));
             if (!isActiveCapture || !capture.IsRunning)
             {
-                bridge.Faulted -= NativeBridge_Faulted;
-                bridge.ControlReceived -= NativeBridge_ControlReceived;
-                await bridge.DisposeAsync();
                 return;
             }
 
-            _nativeBridge = bridge;
-            await bridge.SendCaptureModeAsync(_includeInput ? "computer-mic" : "computer");
-            NativeCaptureText.Text = "Áudio pronto para o celular.";
-        }
-        catch
-        {
-            NativeCaptureText.Text = "Áudio ativo. Conecte o celular pelo link acima.";
-            ConnectionText.Text = "Não foi possível preparar a conexão. Clique em Atualizar e tente novamente.";
+            try
+            {
+                var format = capture.Format
+                    ?? throw new InvalidOperationException("O som do computador ainda não está pronto.");
+                if (!Uri.TryCreate(NativeServerUrlTextBox.Text.Trim(), UriKind.Absolute, out var serverUri))
+                {
+                    throw new UriFormatException("Confira o endereço do AudioLink.");
+                }
+
+                await EnsureLocalServerAsync(serverUri);
+                var bridge = new NativeAudioBridgeClient();
+                bridge.Faulted += NativeBridge_Faulted;
+                bridge.ControlReceived += NativeBridge_ControlReceived;
+                await bridge.ConnectAsync(serverUri, capture.SourceId, format.SampleRate, format.Channels);
+
+                isActiveCapture = ReferenceEquals(_systemCapture, capture)
+                    || _applicationChannels.Any(channel => ReferenceEquals(channel.Capture, capture));
+                if (!isActiveCapture || !capture.IsRunning)
+                {
+                    bridge.Faulted -= NativeBridge_Faulted;
+                    bridge.ControlReceived -= NativeBridge_ControlReceived;
+                    await bridge.DisposeAsync();
+                    return;
+                }
+
+                var previous = Interlocked.Exchange(ref _nativeBridge, bridge);
+                if (previous is not null)
+                {
+                    previous.Faulted -= NativeBridge_Faulted;
+                    previous.ControlReceived -= NativeBridge_ControlReceived;
+                    _ = previous.DisposeAsync().AsTask();
+                }
+
+                await bridge.SendCaptureModeAsync(_includeInput ? "computer-mic" : "computer");
+                NativeCaptureText.Text = "Áudio pronto para o celular.";
+                return;
+            }
+            catch (Exception exception)
+            {
+                LogStartupFailure(exception);
+                if (attempt < maxAttempts)
+                {
+                    NativeCaptureText.Text = $"Reconectando envio de áudio ao servidor local ({attempt}/{maxAttempts})...";
+                    await Task.Delay(TimeSpan.FromSeconds(attempt));
+                    continue;
+                }
+
+                NativeCaptureText.Text = "Áudio ativo no PC, mas a ponte local não conectou. Clique em Parar áudio e Iniciar áudio novamente.";
+                ConnectionText.Text = "Não foi possível preparar a conexão de áudio. Clique em Atualizar e tente novamente.";
+            }
         }
     }
 
@@ -1109,8 +1136,17 @@ public partial class MainWindow : Window
 
     private void NativeBridge_Faulted(object? sender, Exception exception)
     {
+        LogStartupFailure(exception);
         Dispatcher.BeginInvoke(() =>
         {
+            var activeCapture = _systemCapture ?? _applicationChannels.FirstOrDefault()?.Capture;
+            if (activeCapture?.IsRunning == true)
+            {
+                NativeCaptureText.Text = "Conexão local do áudio caiu; reconectando automaticamente...";
+                _ = ConnectNativeBridgeAsync(activeCapture);
+                return;
+            }
+
             NativeCaptureText.Text = "Áudio ativo, mas a conexão com o celular foi encerrada.";
             ConnectionText.Text = "Abra novamente o link no celular para reconectar.";
         });

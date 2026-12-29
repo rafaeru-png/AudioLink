@@ -16,7 +16,10 @@
   `Compartilhar / Salvar` (Web Share API para iOS/Android), re-amostragem no
   `AudioWorklet` (44,1 kHz / 48 kHz) e ajuste de layout em paisagem.
 - **Transporte**: encerramento imediato em conexões TCP `end` para propagar
-  `native-ended` sem atraso.
+  `native-ended` sem atraso; fatiamento de blocos PCM em pacotes de até 16 KB
+  (evitando erro `1009` em 96/192 kHz), backpressure tolerante a Wi-Fi/TLS em
+  `signaling.mjs` (descarta excesso acima de 128 KB e só encerra acima de
+  512 KB) e reconexão automática da ponte nativa no Windows com registro de log.
 
 ## 0.2.3 - tutorial de primeira execução
 

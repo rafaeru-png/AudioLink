@@ -6,7 +6,7 @@ import {
   matchesPairingCode,
 } from './security.mjs';
 
-const MAX_NATIVE_AUDIO_BYTES = 64 * 1024;
+const MAX_NATIVE_AUDIO_BYTES = 256 * 1024;
 const MAX_PHONE_CLIENTS = 4;
 
 export function attachNativeAudio(server, { pairingCode } = {}) {

@@ -14,8 +14,9 @@ namespace AudioLink.Windows.Capture;
 /// </summary>
 public sealed class NativeAudioBridgeClient : IAsyncDisposable
 {
+    private const int MaxPacketBytes = 16 * 1024;
     private readonly Channel<byte[]> _packets = Channel.CreateBounded<byte[]>(
-        new BoundedChannelOptions(24)
+        new BoundedChannelOptions(48)
         {
             FullMode = BoundedChannelFullMode.DropOldest,
             SingleReader = true,
@@ -121,14 +122,25 @@ public sealed class NativeAudioBridgeClient : IAsyncDisposable
     public bool TryEnqueue(AudioCaptureFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
-        if (!IsConnected || Volatile.Read(ref _disposed) == 1)
+        if (!IsConnected || Volatile.Read(ref _disposed) == 1 || frame.Samples.Length == 0)
         {
             return false;
         }
 
-        var packet = new byte[checked(frame.Samples.Length * sizeof(float))];
-        MemoryMarshal.AsBytes(frame.Samples.AsSpan()).CopyTo(packet);
-        return _packets.Writer.TryWrite(packet);
+        var bytesPerSampleFrame = Math.Max(1, frame.Channels) * sizeof(float);
+        var maxChunkBytes = Math.Max(bytesPerSampleFrame, (MaxPacketBytes / bytesPerSampleFrame) * bytesPerSampleFrame);
+        var sourceBytes = MemoryMarshal.AsBytes(frame.Samples.AsSpan());
+        var enqueued = false;
+
+        for (var offset = 0; offset < sourceBytes.Length; offset += maxChunkBytes)
+        {
+            var length = Math.Min(maxChunkBytes, sourceBytes.Length - offset);
+            var packet = new byte[length];
+            sourceBytes.Slice(offset, length).CopyTo(packet);
+            enqueued |= _packets.Writer.TryWrite(packet);
+        }
+
+        return enqueued;
     }
 
     public async ValueTask DisposeAsync()
