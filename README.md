@@ -167,6 +167,18 @@ configurações e pode ser fechado a qualquer momento.
   suporte à Web Share API exibem `Compartilhar / Salvar` para enviar o vídeo
   direto para a galeria/arquivos.
 
+## Release 0.2.5
+
+Esta release inclui a correção da ponte de áudio que podia deixar o celular
+preso em `áudio do PC: aguardando`. O envio agora fatia blocos PCM grandes,
+tolera backpressure temporário de Wi-Fi/TLS e tenta reconectar automaticamente
+a ponte nativa quando a conexão cai. Também foram adicionados logs de falha e
+uma mensagem clara quando a ponte não consegue se preparar.
+
+Foram executados `dotnet build` e `npm.cmd test`. A validação física em
+Windows 11, Android e iPhone continua necessária para confirmar Process
+Loopback e gravação A/V em aparelhos reais.
+
 ## Release 0.2.4
 
 Esta release reúne as correções da auditoria desktop e o suporte a múltiplos
@@ -202,12 +214,10 @@ Ainda depende de validação em aparelhos e cenários reais:
 - ASIO, USB direto, aplicativos nativos Android/iOS, biblioteca/galeria nativa e
   instalador assinado.
 
-> **Status Git / Handoff**: há commits locais na branch `main` à frente de
-> `v0.2.3` com as correções da auditoria desktop, multi-dispositivo e da ponte
-> PCM (`áudio do PC: aguardando` — fatiamento de 16 KB, backpressure Wi-Fi/TLS
-> e auto-reconexão da ponte nativa; validados com `dotnet build` e
-> `npm.cmd test`, 13/13 aprovados), prontos para revisão, push e geração de nova
-> release no GitHub.
+> **Status da release**: `v0.2.5` contém as correções mais recentes da ponte
+> PCM, incluindo fatiamento de 16 KB, tolerância a backpressure Wi-Fi/TLS e
+> auto-reconexão. Os testes automatizados e o build foram executados antes da
+> publicação. A validação física em dispositivos reais continua pendente.
 
 Esses limites são mantidos explícitos para não confundir uma medição visual ou
 um teste de rede local com suporte universal. A especificação completa está em
