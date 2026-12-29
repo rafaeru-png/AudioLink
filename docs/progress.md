@@ -605,6 +605,35 @@ Recarregar a página do telefone, tocar em `Conectar` e confirmar que o navegado
 - Servidor HTTPS em `0.0.0.0`: `phoneUrls` passou a conter somente
   `192.168.18.210` nesta máquina; a rota LAN `/phone` respondeu `200`.
 
+## 2026-12-29 - diagnóstico e acesso direto do celular
+
+### Implementado nesta branch
+
+- A API de sessão agora informa as interfaces IPv4 privadas e a porta real do
+  servidor, permitindo diagnosticar o caminho usado pelo telefone.
+- A área `Celular` ganhou `Testar conexão`. O teste consulta a sessão pelo
+  loopback e depois abre `/phone` pelo endereço LAN anunciado, com validação
+  restrita a endereços privados.
+- A área ganhou `Liberar rede privada`. Com confirmação UAC, cria ou reativa
+  uma regra TCP somente para a porta do AudioLink no perfil `Private`.
+- A janela mostra se encontrou endereço Wi-Fi e orienta o próximo passo quando
+  a causa provável for firewall ou isolamento da rede.
+
+### Validação
+
+- `dotnet build .\\AudioLink.sln --no-restore`: passou, 0 avisos e 0 erros.
+- `npm.cmd test`: passou, 12 testes.
+- `git diff --check`: passou.
+- A abertura em um celular físico remoto ainda não foi executada; o aceite
+  final exige outro aparelho na mesma rede e a permissão da câmera.
+
+### Próximo passo
+
+Executar o programa no computador do usuário, clicar em `Testar conexão`, usar
+`Liberar rede privada` se necessário e confirmar o acesso no telefone. Se o
+teste do PC passar e o telefone continuar sem acesso, o bloqueio está no
+roteador/Wi-Fi, normalmente isolamento de clientes ou rede de visitantes.
+
 ## 2026-12-26 - mixer por aplicativo e escuta local
 
 ### Implementado nesta branch

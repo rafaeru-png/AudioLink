@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.ComponentModel;
 using System.IO;
 using System.Net.Http;
 using System.Runtime.InteropServices;
@@ -20,6 +21,7 @@ public partial class MainWindow : Window
 {
     private readonly DispatcherTimer _timer;
     private readonly HttpClient _localServerClient = CreateLocalServerClient();
+    private readonly HttpClient _lanProbeClient = CreateLanProbeClient();
     private readonly SemaphoreSlim _localServerGate = new(1, 1);
     private readonly ProcessSourceCatalog _processSourceCatalog = new();
     private readonly List<ApplicationSourceOption> _applicationOptions = [];
@@ -196,6 +198,9 @@ public partial class MainWindow : Window
                 {
                     ConnectionText.Text = "Link pronto. Abra-o no celular quando quiser conectar.";
                 }
+                ConnectionDiagnosticsText.Text = session?.LanAvailable == true
+                    ? $"Rede pronta: {session.LanAddresses?.Length ?? 0} endereço(s)"
+                    : "Nenhum endereço Wi-Fi encontrado";
             });
         }
         catch (Exception exception)
@@ -211,6 +216,99 @@ public partial class MainWindow : Window
                     ConnectionText.Text = "Não foi possível preparar o link. Clique em Atualizar para tentar novamente.";
                 }
             });
+        }
+    }
+
+    private async void TestConnectionButton_Click(object sender, RoutedEventArgs e)
+    {
+        TestConnectionButton.IsEnabled = false;
+        ConnectionDiagnosticsText.Text = "Testando o caminho do celular...";
+        try
+        {
+            if (!Uri.TryCreate(NativeServerUrlTextBox.Text.Trim(), UriKind.Absolute, out var configuredUri))
+            {
+                throw new UriFormatException("Endereço interno inválido.");
+            }
+
+            await EnsureLocalServerAsync(configuredUri);
+            using var response = await _localServerClient.GetAsync(new Uri(ToHttpUri(configuredUri), "api/session"));
+            response.EnsureSuccessStatusCode();
+            var session = JsonSerializer.Deserialize<TransportSession>(
+                await response.Content.ReadAsStringAsync(),
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            var phoneUrl = session?.PhoneUrls?.FirstOrDefault(url => Uri.TryCreate(url, UriKind.Absolute, out _));
+            if (string.IsNullOrWhiteSpace(phoneUrl))
+            {
+                throw new InvalidOperationException("O Windows não informou um endereço privado para o celular.");
+            }
+
+            using var phoneResponse = await _lanProbeClient.GetAsync(phoneUrl);
+            phoneResponse.EnsureSuccessStatusCode();
+            ConnectionDiagnosticsText.Text = "OK: o link respondeu pela rede local";
+            ConnectionText.Text = "O caminho local está funcionando. Se o telefone não abrir, libere a rede privada no firewall.";
+        }
+        catch (Exception exception)
+        {
+            LogStartupFailure(exception);
+            ConnectionDiagnosticsText.Text = "Falha no caminho local";
+            ConnectionText.Text = "A rede não respondeu. Use 'Liberar rede privada' e confira se o Wi-Fi não é de visitantes.";
+        }
+        finally
+        {
+            TestConnectionButton.IsEnabled = true;
+        }
+    }
+
+    private void AllowFirewallButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Uri.TryCreate(NativeServerUrlTextBox.Text.Trim(), UriKind.Absolute, out var configuredUri))
+        {
+            return;
+        }
+
+        var port = configuredUri.IsDefaultPort ? 4179 : configuredUri.Port;
+        AllowFirewallButton.IsEnabled = false;
+        try
+        {
+            var ruleName = $"AudioLink-Private-{port}";
+            var command = $"$r=Get-NetFirewallRule -Name '{ruleName}' -ErrorAction SilentlyContinue; "
+                + $"if ($r) {{ Set-NetFirewallRule -Name '{ruleName}' -Enabled True -Profile Private -Action Allow }} "
+                + $"else {{ New-NetFirewallRule -Name '{ruleName}' -DisplayName 'AudioLink - rede privada' -Direction Inbound -Action Allow -Protocol TCP -LocalPort {port} -Profile Private | Out-Null }}";
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                UseShellExecute = true,
+                Verb = "runas",
+                WindowStyle = ProcessWindowStyle.Hidden,
+            };
+            startInfo.ArgumentList.Add("-NoProfile");
+            startInfo.ArgumentList.Add("-ExecutionPolicy");
+            startInfo.ArgumentList.Add("Bypass");
+            startInfo.ArgumentList.Add("-Command");
+            startInfo.ArgumentList.Add(command);
+            using var process = Process.Start(startInfo);
+            process?.WaitForExit();
+            if (process is null || process.ExitCode != 0)
+            {
+                throw new InvalidOperationException("O Windows não confirmou a regra de rede privada.");
+            }
+
+            ConnectionDiagnosticsText.Text = "Firewall liberado para a rede privada";
+            ConnectionText.Text = "Agora tente abrir o link no celular. A regra vale somente para esta porta em redes privadas.";
+        }
+        catch (Win32Exception)
+        {
+            ConnectionDiagnosticsText.Text = "Permissão não concedida";
+            ConnectionText.Text = "A alteração foi cancelada. Permita a regra somente em uma rede privada confiável.";
+        }
+        catch (Exception exception)
+        {
+            LogStartupFailure(exception);
+            ConnectionDiagnosticsText.Text = "Não foi possível liberar o firewall";
+        }
+        finally
+        {
+            AllowFirewallButton.IsEnabled = true;
         }
     }
 
@@ -1134,6 +1232,7 @@ public partial class MainWindow : Window
         StopNativeCapture();
         StopLocalServer();
         _localServerClient.Dispose();
+        _lanProbeClient.Dispose();
         base.OnClosed(e);
     }
 
@@ -1180,6 +1279,19 @@ public partial class MainWindow : Window
         };
     }
 
+    private static HttpClient CreateLanProbeClient()
+    {
+        var handler = new HttpClientHandler
+        {
+            ServerCertificateCustomValidationCallback = static (request, _, _, _) =>
+                IsLoopbackHost(request.RequestUri?.Host) || IsPrivateLanIPv4(request.RequestUri?.Host),
+        };
+        return new HttpClient(handler)
+        {
+            Timeout = TimeSpan.FromSeconds(3),
+        };
+    }
+
     private static void LogStartupFailure(Exception exception)
     {
         try
@@ -1220,7 +1332,26 @@ public partial class MainWindow : Window
         || string.Equals(host, "127.0.0.1", StringComparison.OrdinalIgnoreCase)
         || string.Equals(host, "::1", StringComparison.OrdinalIgnoreCase);
 
-    private sealed record TransportSession(string? PairingCode, string[]? PhoneUrls);
+    private static bool IsPrivateLanIPv4(string? host)
+    {
+        if (!System.Net.IPAddress.TryParse(host, out var address)
+            || address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
+        {
+            return false;
+        }
+
+        var bytes = address.GetAddressBytes();
+        return bytes[0] == 10
+            || (bytes[0] == 172 && bytes[1] is >= 16 and <= 31)
+            || (bytes[0] == 192 && bytes[1] == 168);
+    }
+
+    private sealed record TransportSession(
+        string? PairingCode,
+        string[]? PhoneUrls,
+        string[]? LanAddresses,
+        int Port,
+        bool LanAvailable);
 
     private sealed record ApplicationSourceOption(
         SourceDescriptor Source,

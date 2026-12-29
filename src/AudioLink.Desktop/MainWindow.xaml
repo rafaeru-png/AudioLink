@@ -273,6 +273,32 @@
                                        Margin="0,8,0,12"
                                        TextWrapping="Wrap" />
 
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="TestConnectionButton"
+                                        Content="Testar conexÃ£o"
+                                        Style="{StaticResource QuietButton}"
+                                        Click="TestConnectionButton_Click"
+                                        Margin="0,0,8,0" />
+                                <Button x:Name="AllowFirewallButton"
+                                        Grid.Column="1"
+                                        Content="Liberar rede privada"
+                                        Style="{StaticResource QuietButton}"
+                                        Click="AllowFirewallButton_Click"
+                                        Margin="0,0,8,0" />
+                                <TextBlock x:Name="ConnectionDiagnosticsText"
+                                           Grid.Column="2"
+                                           Text="Aguardando teste"
+                                           Foreground="{StaticResource TextDim}"
+                                           FontSize="10"
+                                           VerticalAlignment="Center"
+                                           TextWrapping="Wrap" />
+                            </Grid>
+
                             <TextBox x:Name="NativeServerUrlTextBox" Text="https://127.0.0.1:4179/" Visibility="Collapsed" />
                             <Border Background="#0C192A" BorderBrush="#1E3D61" BorderThickness="1" CornerRadius="8" Padding="10,8">
                                 <TextBlock x:Name="NativeCaptureText"

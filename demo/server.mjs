@@ -100,6 +100,8 @@ const requestHandler = async (request, response) => {
         pairingCode,
         phonePath: '/phone?code=' + pairingCode,
         phoneUrls: urls,
+        lanAddresses: getLanAddresses(),
+        port,
         lanAvailable: urls.length > 0,
         secureContextRequiredForCamera: protocol !== 'https',
         transportProtocol: protocol,

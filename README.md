@@ -120,6 +120,21 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-releas
 Os arquivos são gerados em `dist/`, que não entra no Git. O pacote usa a
 arquitetura `win-x64` e exige uma máquina Windows para executar o aplicativo.
 
+## Diagnóstico de conexão do celular
+
+Na janela do AudioLink, use `Testar conexão`. Ele consulta o servidor local e
+depois abre a página do telefone pelo próprio endereço da rede, confirmando o
+caminho LAN fora do `127.0.0.1`.
+
+Se o teste local funcionar, mas o telefone não abrir o link, use `Liberar rede
+privada`. O botão pede confirmação de administrador e cria uma regra somente
+para a porta do AudioLink no perfil de firewall `Private`; não libera o
+programa para redes públicas ou para a internet.
+
+Se ainda não abrir, confirme que os aparelhos não estão em rede de visitantes
+ou com isolamento de clientes. O endereço correto deve começar com `192.168.x.x`,
+`10.x.x.x` ou `172.16.x.x` até `172.31.x.x`.
+
 ## Estado conhecido
 
 Já está implementado e verificável:
