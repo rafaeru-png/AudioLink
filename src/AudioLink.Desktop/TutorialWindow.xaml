@@ -1,0 +1,164 @@
+<Window x:Class="AudioLink.Desktop.TutorialWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Como usar o AudioLink"
+        Icon="{StaticResource AppIcon}"
+        Width="570"
+        Height="500"
+        MinWidth="570"
+        MinHeight="500"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Background="{StaticResource WindowBackground}"
+        Foreground="{StaticResource TextPrimary}">
+    <Grid Margin="28,24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel>
+            <TextBlock Text="AUDIO LINK" Foreground="{StaticResource AccentBlueLight}" FontSize="11" FontWeight="Bold" />
+            <TextBlock Text="Como começar" FontSize="26" FontWeight="Bold" Margin="0,4,0,0" />
+            <TextBlock Text="Siga estas etapas para gravar com o áudio do PC e a câmera do celular."
+                       Foreground="{StaticResource TextMuted}"
+                       FontSize="12"
+                       Margin="0,5,0,0"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="0,22,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border x:Name="StepOneDot" Height="4" Background="{StaticResource AccentBlue}" CornerRadius="2" Margin="0,0,5,0" />
+            <Border x:Name="StepTwoDot" Grid.Column="1" Height="4" Background="#253A5C" CornerRadius="2" Margin="5,0" />
+            <Border x:Name="StepThreeDot" Grid.Column="2" Height="4" Background="#253A5C" CornerRadius="2" Margin="5,0" />
+            <Border x:Name="StepFourDot" Grid.Column="3" Height="4" Background="#253A5C" CornerRadius="2" Margin="5,0,0,0" />
+        </Grid>
+
+        <Grid Grid.Row="2">
+            <StackPanel x:Name="StepOnePanel">
+                <TextBlock Text="1. Prepare o computador" FontSize="20" FontWeight="Bold" />
+                <TextBlock Text="Deixe o áudio que você quer gravar tocando no PC: música, vídeo, REAPER ou qualquer outro aplicativo."
+                           Foreground="{StaticResource TextMuted}"
+                           FontSize="13"
+                           Margin="0,10,0,18"
+                           TextWrapping="Wrap" />
+                <Border Background="#122744" BorderBrush="#2D5A99" BorderThickness="1" CornerRadius="10" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="Escolha o que será enviado" FontWeight="SemiBold" />
+                        <TextBlock Text="Use Som do computador para músicas e vídeos. Use Computador + microfone ou interface para incluir voz, baixo, violão ou outro instrumento conectado ao PC."
+                                   Foreground="#BBD4ED"
+                                   FontSize="12"
+                                   Margin="0,6,0,0"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="Não é preciso configurar cada aplicativo para o modo Som do computador."
+                           Foreground="{StaticResource TextDim}"
+                           FontSize="11"
+                           Margin="0,14,0,0"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel x:Name="StepTwoPanel" Visibility="Collapsed">
+                <TextBlock Text="2. Inicie o áudio" FontSize="20" FontWeight="Bold" />
+                <TextBlock Text="Clique em Iniciar áudio no AudioLink. O medidor deve se mexer quando houver som."
+                           Foreground="{StaticResource TextMuted}"
+                           FontSize="13"
+                           Margin="0,10,0,18"
+                           TextWrapping="Wrap" />
+                <Border Background="#122744" BorderBrush="#2D5A99" BorderThickness="1" CornerRadius="10" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="Confira antes de continuar" FontWeight="SemiBold" />
+                        <TextBlock Text="Veja o medidor de áudio e, se quiser, ative Ouvir o áudio enviado neste computador. Use fones para evitar microfonia."
+                                   Foreground="#BBD4ED"
+                                   FontSize="12"
+                                   Margin="0,6,0,0"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="Se o medidor não reagir, confira a saída de som do Windows e a entrada escolhida."
+                           Foreground="{StaticResource TextDim}"
+                           FontSize="11"
+                           Margin="0,14,0,0"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel x:Name="StepThreePanel" Visibility="Collapsed">
+                <TextBlock Text="3. Conecte o celular" FontSize="20" FontWeight="Bold" />
+                <TextBlock Text="Deixe o PC e o celular na mesma rede Wi-Fi e leia o QR Code mostrado pelo AudioLink."
+                           Foreground="{StaticResource TextMuted}"
+                           FontSize="13"
+                           Margin="0,10,0,18"
+                           TextWrapping="Wrap" />
+                <Border Background="#122744" BorderBrush="#2D5A99" BorderThickness="1" CornerRadius="10" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="No celular" FontWeight="SemiBold" />
+                        <TextBlock Text="Abra a câmera, aponte para o QR Code, abra o endereço encontrado e toque em Conectar. Autorize o uso da câmera quando o navegador perguntar."
+                                   Foreground="#BBD4ED"
+                                   FontSize="12"
+                                   Margin="0,6,0,0"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="Não use 127.0.0.1 no celular. Se o QR não abrir, clique em Testar conexão no PC."
+                           Foreground="{StaticResource TextDim}"
+                           FontSize="11"
+                           Margin="0,14,0,0"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel x:Name="StepFourPanel" Visibility="Collapsed">
+                <TextBlock Text="4. Grave" FontSize="20" FontWeight="Bold" />
+                <TextBlock Text="Quando o áudio estiver chegando, toque em Iniciar gravação no celular."
+                           Foreground="{StaticResource TextMuted}"
+                           FontSize="13"
+                           Margin="0,10,0,18"
+                           TextWrapping="Wrap" />
+                <Border Background="#122744" BorderBrush="#2D5A99" BorderThickness="1" CornerRadius="10" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="Durante a gravação" FontWeight="SemiBold" />
+                        <TextBlock Text="O celular cuida da câmera e salva o vídeo. O PC continua enviando o áudio escolhido. Ao terminar, toque em Parar gravação e baixe o arquivo no celular."
+                                   Foreground="#BBD4ED"
+                                   FontSize="12"
+                                   Margin="0,6,0,0"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="Pronto. Você pode fechar o tutorial e continuar usando o AudioLink."
+                           Foreground="{StaticResource TextDim}"
+                           FontSize="11"
+                           Margin="0,14,0,0"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="3" Margin="0,22,0,0">
+            <Button x:Name="BackButton"
+                    Content="Voltar"
+                    Style="{StaticResource QuietButton}"
+                    Click="BackButton_Click"
+                    HorizontalAlignment="Left"
+                    IsEnabled="False" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="SkipButton"
+                        Content="Fechar"
+                        Style="{StaticResource QuietButton}"
+                        Click="SkipButton_Click"
+                        Margin="0,0,8,0" />
+                <Button x:Name="NextButton"
+                        Content="Próximo"
+                        Style="{StaticResource PrimaryButton}"
+                        Click="NextButton_Click" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

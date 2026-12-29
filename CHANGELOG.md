@@ -1,6 +1,13 @@
 # Histórico de versões
 
-## PrÃ³xima release - QR Code de conexÃ£o
+## PrÃ³xima release - tutorial de primeira execuÃ§Ã£o
+
+- Tutorial guiado em quatro etapas na primeira abertura do programa.
+- BotÃ£o `Tutorial` permanente para consultar novamente as instruÃ§Ãµes.
+- OrientaÃ§Ãµes sobre Ã¡udio, QR Code, permissÃ£o de cÃ¢mera, gravaÃ§Ã£o e soluÃ§Ã£o
+  de problemas bÃ¡sicos.
+
+## 0.2.2 - QR Code de conexÃ£o
 
 - A janela do AudioLink gera um QR Code a partir do mesmo link LAN seguro
   mostrado no campo de conexÃ£o.

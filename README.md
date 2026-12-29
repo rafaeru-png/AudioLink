@@ -142,6 +142,13 @@ abra a cÃ¢mera e aponte para o cÃ³digo; ele contÃ©m exatamente o mesmo end
 seguro exibido no campo de conexÃ£o. O QR Ã© gerado no prÃ³prio PC e nÃ£o usa
 serviÃ§o externo.
 
+## Tutorial dentro do programa
+
+Na primeira abertura, o AudioLink mostra um tutorial com o passo a passo de
+preparaÃ§Ã£o do Ã¡udio, conexÃ£o pelo QR Code e gravaÃ§Ã£o. Depois, ele fica
+disponÃ­vel no botÃ£o `Tutorial` no topo da janela. O tutorial nÃ£o altera as
+configuraÃ§Ãµes e pode ser fechado a qualquer momento.
+
 ## Estado conhecido
 
 Já está implementado e verificável:

@@ -50,6 +50,11 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="TutorialButton"
+                                Content="Tutorial"
+                                Style="{StaticResource QuietButton}"
+                                Click="TutorialButton_Click"
+                                Margin="0,0,10,0" />
                         <Border Background="#0B1424" BorderBrush="#243B5E" BorderThickness="1" CornerRadius="999" Padding="12,8">
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse x:Name="StatusIndicator" Width="9" Height="9" Fill="#FFC247" VerticalAlignment="Center" />

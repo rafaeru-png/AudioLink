@@ -54,6 +54,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Loaded += MainWindow_Loaded;
         Volatile.Write(ref _masterGain, (float)(MasterSlider.Value / 100d));
         NativeServerUrlTextBox.Text = Environment.GetEnvironmentVariable("AUDIOLINK_SERVER_URL")
             ?? NativeServerUrlTextBox.Text;
@@ -71,6 +72,45 @@ public partial class MainWindow : Window
         _timer.Tick += (_, _) => RefreshLevels();
         _timer.Start();
     }
+
+    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= MainWindow_Loaded;
+        if (!File.Exists(GetTutorialMarkerPath()))
+        {
+            ShowTutorial(markAsSeen: true);
+        }
+    }
+
+    private void TutorialButton_Click(object sender, RoutedEventArgs e)
+    {
+        ShowTutorial(markAsSeen: false);
+    }
+
+    private void ShowTutorial(bool markAsSeen)
+    {
+        var tutorial = new TutorialWindow
+        {
+            Owner = this,
+        };
+        tutorial.ShowDialog();
+        if (markAsSeen)
+        {
+            try
+            {
+                var markerPath = GetTutorialMarkerPath();
+                Directory.CreateDirectory(Path.GetDirectoryName(markerPath)!);
+                File.WriteAllText(markerPath, DateTime.UtcNow.ToString("O"));
+            }
+            catch
+            {
+                // A falha ao salvar a preferência não pode impedir o uso do AudioLink.
+            }
+        }
+    }
+
+    private static string GetTutorialMarkerPath() =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AudioLink", "tutorial-v1-seen");
 
     private void NativeCaptureButton_Click(object sender, RoutedEventArgs e)
     {

@@ -656,6 +656,25 @@ roteador/Wi-Fi, normalmente isolamento de clientes ou rede de visitantes.
   Ã© apenas uma forma de abrir o mesmo link e nÃ£o contorna firewall ou isolamento
   do Wi-Fi.
 
+## 2026-12-29 - tutorial de primeira execuÃ§Ã£o
+
+### Implementado nesta branch
+
+- Criada a janela `TutorialWindow`, exibida automaticamente na primeira abertura
+  do programa e organizada em quatro passos: preparar o PC, iniciar o Ã¡udio,
+  conectar pelo QR Code e gravar.
+- O botÃ£o `Tutorial` permanece no cabeÃ§alho da janela principal para reabrir o
+  guia quando o usuÃ¡rio precisar.
+- A preferÃªncia de primeira execuÃ§Ã£o Ã© salva somente em
+  `%LOCALAPPDATA%\\AudioLink\\tutorial-v1-seen`; nenhum Ã¡udio, link ou cÃ³digo
+  de pareamento Ã© armazenado.
+
+### ValidaÃ§Ã£o
+
+- `dotnet build .\\AudioLink.sln --no-restore`: passou, 0 avisos e 0 erros.
+- Teste de abertura do tutorial em aparelho fÃ­sico ainda nÃ£o foi executado;
+  a compilaÃ§Ã£o WPF validou os eventos, nomes e recursos XAML.
+
 ## 2026-12-26 - mixer por aplicativo e escuta local
 
 ### Implementado nesta branch
