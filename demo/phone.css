@@ -200,10 +200,19 @@
   margin: 0;
 }
 
-.recording-actions {
+.recording-actions,
+.camera-utility-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+
+.camera-utility-actions > [hidden] {
+  display: none;
+}
+
+.camera-utility-actions:has(> [hidden]) {
+  grid-template-columns: 1fr;
 }
 
 .button:disabled {
@@ -275,17 +284,30 @@
     margin-top: 12px;
   }
 
-  .recording-actions {
+  .recording-actions,
+  .camera-utility-actions {
     grid-template-columns: 1fr;
   }
 
   .camera-overlay {
     align-items: flex-end;
+    flex-wrap: wrap;
   }
 
   .camera-overlay-right {
     align-items: flex-end;
     flex-direction: column;
     gap: 5px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 620px) {
+  .camera-card {
+    aspect-ratio: 16 / 9;
+    max-height: 72vh;
+  }
+
+  #localVideo {
+    object-fit: contain;
   }
 }

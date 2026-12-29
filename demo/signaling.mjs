@@ -156,6 +156,7 @@ class JsonWebSocketPeer {
     this.closeHandler = () => {};
 
     socket.on('data', (chunk) => this.handleData(chunk));
+    socket.on('end', () => this.finalizeClose());
     socket.on('error', () => this.finalizeClose());
     socket.on('close', () => this.finalizeClose());
   }
@@ -231,7 +232,7 @@ class JsonWebSocketPeer {
 
       if (![0x1, 0x2, 0x8, 0x9, 0xA].includes(opcode)
         || (opcode >= 0x8 && payloadLength > 125)) {
-        this.close(1002, 'Tipo de quadro WebSocket invÃ¡lido');
+        this.close(1002, 'Tipo de quadro WebSocket inválido');
         return;
       }
 
@@ -285,7 +286,7 @@ class JsonWebSocketPeer {
     }
     const canContinue = this.socket.write(Buffer.concat([header, payload]));
     if (!canContinue && opcode === 0x2) {
-      this.close(1013, 'ConexÃ£o lenta');
+      this.close(1013, 'Conexão lenta');
     }
     return canContinue;
   }

@@ -9,29 +9,31 @@ const MIN_ACCEPTABLE_CAMERA_FPS = 24;
 
 // A 720p/30 profile is deliberate: on a phone, a stable 30 fps recording is
 // more useful than asking the camera for 1080p and silently receiving 15 fps.
-const CAMERA_PROFILES = [
-  {
-    facingMode: { ideal: 'environment' },
-    width: { ideal: 1280, max: 1280 },
-    height: { ideal: 720, max: 720 },
-    frameRate: { ideal: TARGET_CAMERA_FPS, min: MIN_ACCEPTABLE_CAMERA_FPS, max: TARGET_CAMERA_FPS },
-  },
-  {
-    facingMode: { ideal: 'environment' },
-    width: { ideal: 1280, max: 1920 },
-    height: { ideal: 720, max: 1080 },
-    frameRate: { ideal: TARGET_CAMERA_FPS, max: TARGET_CAMERA_FPS },
-  },
-  {
-    facingMode: { ideal: 'environment' },
-    width: { ideal: 960, max: 1280 },
-    height: { ideal: 540, max: 720 },
-    frameRate: { ideal: TARGET_CAMERA_FPS, max: TARGET_CAMERA_FPS },
-  },
-  {
-    facingMode: { ideal: 'environment' },
-  },
-];
+function buildCameraProfiles(facingMode = 'environment') {
+  return [
+    {
+      facingMode: { ideal: facingMode },
+      width: { ideal: 1280, max: 1280 },
+      height: { ideal: 720, max: 720 },
+      frameRate: { ideal: TARGET_CAMERA_FPS, min: MIN_ACCEPTABLE_CAMERA_FPS, max: TARGET_CAMERA_FPS },
+    },
+    {
+      facingMode: { ideal: facingMode },
+      width: { ideal: 1280, max: 1920 },
+      height: { ideal: 720, max: 1080 },
+      frameRate: { ideal: TARGET_CAMERA_FPS, max: TARGET_CAMERA_FPS },
+    },
+    {
+      facingMode: { ideal: facingMode },
+      width: { ideal: 960, max: 1280 },
+      height: { ideal: 540, max: 720 },
+      frameRate: { ideal: TARGET_CAMERA_FPS, max: TARGET_CAMERA_FPS },
+    },
+    {
+      facingMode: { ideal: facingMode },
+    },
+  ];
+}
 
 function setStatus(message, tone = 'amber') {
   const status = $('#phoneStatus');
@@ -55,8 +57,11 @@ function setTextIfChanged(element, value) {
 const state = {
   code: params.get('code') || '',
   socket: null,
+  connecting: false,
+  facingMode: 'environment',
   localStream: null,
   cameraTrack: null,
+  wakeLock: null,
   measuredVideoFps: null,
   videoMonitorId: 0,
   audioContext: null,
@@ -79,6 +84,7 @@ const state = {
   recordingStartedAt: 0,
   recordingTimer: null,
   lastDownloadUrl: null,
+  lastRecordedFile: null,
 };
 
 $('#phoneCode').value = state.code;
@@ -89,10 +95,53 @@ if (!window.isSecureContext && !['localhost', '127.0.0.1'].includes(location.hos
 $('#connectPhone').addEventListener('click', connectPhone);
 $('#startRecording').addEventListener('click', startRecording);
 $('#stopRecording').addEventListener('click', stopRecording);
+$('#switchCamera')?.addEventListener('click', switchCamera);
+$('#shareRecording')?.addEventListener('click', shareRecording);
+document.addEventListener('visibilitychange', handleVisibilityChange);
 window.addEventListener('pagehide', closePhoneSession);
 
+function updateConnectButton() {
+  const button = $('#connectPhone');
+  if (!button) return;
+  const isConnected = state.socket?.readyState === WebSocket.OPEN;
+  button.disabled = state.connecting || isConnected;
+  button.classList.toggle('is-locked', button.disabled);
+  button.textContent = state.connecting
+    ? 'Conectando…'
+    : isConnected
+      ? 'Conectado'
+      : state.localStream
+        ? 'Reconectar'
+        : 'Conectar';
+}
+
+async function requestWakeLock() {
+  if (!navigator.wakeLock?.request || state.wakeLock) return;
+  try {
+    state.wakeLock = await navigator.wakeLock.request('screen');
+    state.wakeLock.addEventListener?.('release', () => {
+      state.wakeLock = null;
+    });
+  } catch {
+    // Nem todos os navegadores/aparelhos permitem Wake Lock sem restrições.
+  }
+}
+
+function releaseWakeLock() {
+  const lock = state.wakeLock;
+  state.wakeLock = null;
+  lock?.release?.().catch(() => {});
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible' && (state.socket || state.recordingPhase === 'recording')) {
+    requestWakeLock();
+    state.audioContext?.resume().catch(() => {});
+  }
+}
+
 async function connectPhone() {
-  if (state.socket || state.localStream) return;
+  if (state.connecting || state.socket?.readyState === WebSocket.OPEN) return;
 
   state.code = $('#phoneCode').value.trim();
   if (!/^\d{6}$/.test(state.code)) {
@@ -106,39 +155,75 @@ async function connectPhone() {
     return;
   }
 
+  state.connecting = true;
+  updateConnectButton();
   try {
     await prepareAudioGraph();
-    setStatus('Conectando a câmera', 'amber');
-    state.localStream = await requestCameraStream();
-    state.cameraTrack = state.localStream.getVideoTracks()[0] || null;
-    updateCameraInfo();
-    $('#localVideo').srcObject = state.localStream;
-    await $('#localVideo').play().catch(() => {});
-    startVideoFpsMonitor();
+    const hasLiveCamera = state.localStream?.getVideoTracks().some((track) => track.readyState === 'live');
+    if (!hasLiveCamera) {
+      setStatus('Conectando a câmera', 'amber');
+      state.localStream = await requestCameraStream(state.facingMode);
+      state.cameraTrack = state.localStream.getVideoTracks()[0] || null;
+      updateCameraInfo();
+      $('#localVideo').srcObject = state.localStream;
+      await $('#localVideo').play().catch(() => {});
+      startVideoFpsMonitor();
+    }
     await connectAudioSocket();
+    await requestWakeLock();
     setStatus('Câmera pronta; aguardando áudio do PC', 'amber');
     updateAudioState();
   } catch (error) {
-    stopVideoFpsMonitor();
-    state.localStream?.getTracks().forEach((track) => track.stop());
-    state.localStream = null;
-    state.cameraTrack = null;
-    closeAudioGraph();
+    if (!state.localStream?.getVideoTracks().some((track) => track.readyState === 'live')) {
+      stopVideoFpsMonitor();
+      state.localStream?.getTracks().forEach((track) => track.stop());
+      state.localStream = null;
+      state.cameraTrack = null;
+    }
     state.socket?.close();
     state.socket = null;
     setStatus('Não foi possível conectar', 'red');
     $('#phoneHint').textContent = error?.message || 'Permita a câmera e tente conectar novamente.';
+  } finally {
+    state.connecting = false;
+    updateConnectButton();
+    updateAudioState();
   }
 }
 
-async function requestCameraStream() {
-  let lastError = null;
+async function switchCamera() {
+  if (!state.localStream || state.recordingPhase !== 'idle') return;
+  const nextFacing = state.facingMode === 'environment' ? 'user' : 'environment';
+  const switchButton = $('#switchCamera');
+  if (switchButton) switchButton.disabled = true;
 
-  for (let index = 0; index < CAMERA_PROFILES.length; index += 1) {
+  try {
+    const newStream = await requestCameraStream(nextFacing);
+    const oldStream = state.localStream;
+    state.facingMode = nextFacing;
+    state.localStream = newStream;
+    state.cameraTrack = newStream.getVideoTracks()[0] || null;
+    $('#localVideo').srcObject = newStream;
+    await $('#localVideo').play().catch(() => {});
+    oldStream?.getTracks().forEach((track) => track.stop());
+    updateCameraInfo();
+    startVideoFpsMonitor();
+  } catch (error) {
+    $('#phoneHint').textContent = error?.message || 'Não foi possível alternar a câmera neste aparelho.';
+  } finally {
+    updateRecordingButtons();
+  }
+}
+
+async function requestCameraStream(facingMode = 'environment') {
+  let lastError = null;
+  const profiles = buildCameraProfiles(facingMode);
+
+  for (let index = 0; index < profiles.length; index += 1) {
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        video: CAMERA_PROFILES[index],
+        video: profiles[index],
         audio: false,
       });
     } catch (error) {
@@ -150,7 +235,7 @@ async function requestCameraStream() {
     const track = stream.getVideoTracks()[0];
     const settings = track?.getSettings?.() || {};
     const fps = Number(settings.frameRate);
-    if (index < CAMERA_PROFILES.length - 1
+    if (index < profiles.length - 1
       && Number.isFinite(fps)
       && fps > 0
       && fps < MIN_ACCEPTABLE_CAMERA_FPS) {
@@ -205,8 +290,7 @@ async function configureAudioWorklet() {
   const context = state.audioContext;
   if (!context?.audioWorklet
     || typeof AudioWorkletNode !== 'function'
-    || !state.audioFormat
-    || context.sampleRate !== state.audioFormat.sampleRate) {
+    || !state.audioFormat) {
     return false;
   }
 
@@ -221,7 +305,10 @@ async function configureAudioWorklet() {
       numberOfInputs: 0,
       numberOfOutputs: 1,
       outputChannelCount: [state.audioFormat.channels],
-      processorOptions: { channels: state.audioFormat.channels },
+      processorOptions: {
+        channels: state.audioFormat.channels,
+        inputSampleRate: state.audioFormat.sampleRate,
+      },
     });
     node.connect(state.audioDestination);
     state.audioWorkletNode = node;
@@ -244,13 +331,19 @@ function connectAudioSocket() {
     socket.binaryType = 'arraybuffer';
     state.socket = socket;
 
-    socket.onopen = () => resolve();
+    socket.onopen = () => {
+      updateConnectButton();
+      resolve();
+    };
     socket.onerror = () => reject(new Error('O servidor local recusou o pareamento.'));
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       state.socket = null;
       state.audioReceived = false;
       disableRecording('A conexão com o PC foi encerrada.');
-      setStatus('Conexão com o PC encerrada', 'red');
+      const reason = event?.reason?.trim();
+      setStatus(reason || 'Conexão com o PC encerrada', 'red');
+      $('#phoneHint').textContent = 'Toque em Reconectar quando o AudioLink estiver ativo no PC.';
+      updateConnectButton();
       updateAudioState();
     };
     socket.onmessage = async (event) => {
@@ -479,6 +572,14 @@ function updateRecordingButtons(hasLiveAudio = state.audioReceived
   stopButton.classList.toggle('is-locked', stopLocked);
   stopButton.setAttribute('aria-disabled', String(stopLocked));
   stopButton.textContent = 'Parar gravação';
+
+  const switchButton = $('#switchCamera');
+  if (switchButton) {
+    const switchLocked = !state.localStream || state.recordingPhase !== 'idle';
+    switchButton.disabled = switchLocked;
+    switchButton.classList.toggle('is-locked', switchLocked);
+    switchButton.setAttribute('aria-disabled', String(switchLocked));
+  }
 }
 
 function startVideoFpsMonitor() {
@@ -671,14 +772,41 @@ function finishRecording() {
   if (state.lastDownloadUrl) URL.revokeObjectURL(state.lastDownloadUrl);
   state.lastDownloadUrl = URL.createObjectURL(blob);
   const extension = mimeType.includes('mp4') ? 'mp4' : 'webm';
+  const filename = 'audiolink-' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + extension;
+  state.lastRecordedFile = typeof File === 'function' ? new File([blob], filename, { type: mimeType }) : null;
   const link = $('#downloadRecording');
   link.href = state.lastDownloadUrl;
-  link.download = 'audiolink-' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + extension;
+  link.download = filename;
   link.textContent = 'Baixar gravação (' + Math.round(blob.size / 1024) + ' KB)';
   link.hidden = false;
+
+  const shareButton = $('#shareRecording');
+  if (shareButton) {
+    const canShareFile = Boolean(
+      state.lastRecordedFile
+      && typeof navigator.share === 'function'
+      && (!navigator.canShare || navigator.canShare({ files: [state.lastRecordedFile] })),
+    );
+    shareButton.hidden = !canShareFile;
+  }
+
   updateAudioState();
   $('#recordingMessage').textContent = 'Arquivo pronto no celular. Baixe ou compartilhe antes de sair desta página.';
   setStatus('Gravação finalizada localmente', 'green');
+}
+
+async function shareRecording() {
+  if (!state.lastRecordedFile || typeof navigator.share !== 'function') return;
+  try {
+    await navigator.share({
+      title: 'Gravação AudioLink',
+      files: [state.lastRecordedFile],
+    });
+  } catch (error) {
+    if (error?.name !== 'AbortError') {
+      $('#recordingMessage').textContent = 'Não foi possível abrir o compartilhamento. Use o botão Baixar gravação.';
+    }
+  }
 }
 
 function setRecordingIndicator(mode) {
@@ -726,7 +854,9 @@ function chooseRecordingMimeType() {
   const candidates = [
     'video/webm;codecs=vp9,opus',
     'video/webm;codecs=vp8,opus',
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
     'video/mp4',
+    'video/webm',
   ];
   return candidates.find((candidate) => MediaRecorder.isTypeSupported?.(candidate)) || '';
 }
@@ -763,6 +893,7 @@ function closePhoneSession() {
     state.recordingError = 'A página foi fechada durante a gravação.';
     state.recorder.stop();
   }
+  releaseWakeLock();
   stopVideoFpsMonitor();
   state.socket?.close();
   state.localStream?.getTracks().forEach((track) => track.stop());

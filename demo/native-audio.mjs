@@ -7,11 +7,12 @@ import {
 } from './security.mjs';
 
 const MAX_NATIVE_AUDIO_BYTES = 64 * 1024;
+const MAX_PHONE_CLIENTS = 4;
 
 export function attachNativeAudio(server, { pairingCode } = {}) {
   let nativeClient = null;
   const browserClients = new Set();
-  let phoneClient = null;
+  const phoneClients = new Set();
   let nativeFormat = null;
   let captureMode = 'computer';
   const pairingGuard = createPairingGuard();
@@ -78,13 +79,16 @@ export function attachNativeAudio(server, { pairingCode } = {}) {
     }
 
     if (role === 'phone') {
-      phoneClient?.close(4001, 'Outro celular substituiu esta conexão');
-      phoneClient = peer;
+      if (phoneClients.size >= MAX_PHONE_CLIENTS) {
+        peer.close(4002, 'Limite de dispositivos conectados atingido');
+        return;
+      }
+      phoneClients.add(peer);
       peer.sendJson(nativeFormat
         ? { type: 'format', ...nativeFormat }
         : { type: 'waiting-for-native' });
       peer.onClose(() => {
-        if (phoneClient === peer) phoneClient = null;
+        phoneClients.delete(peer);
       });
       return;
     }
@@ -119,7 +123,7 @@ export function attachNativeAudio(server, { pairingCode } = {}) {
       return {
         native: Boolean(nativeClient),
         browsers: browserClients.size,
-        phones: Number(Boolean(phoneClient)),
+        phones: phoneClients.size,
       };
     },
   };
@@ -169,13 +173,17 @@ export function attachNativeAudio(server, { pairingCode } = {}) {
     for (const browser of browserClients) {
       browser.sendJson(message);
     }
-    phoneClient?.sendJson(message);
+    for (const phone of phoneClients) {
+      phone.sendJson(message);
+    }
   }
 
   function broadcastBinary(payload) {
     for (const browser of browserClients) {
       browser.sendBinary(payload);
     }
-    phoneClient?.sendBinary(payload);
+    for (const phone of phoneClients) {
+      phone.sendBinary(payload);
+    }
   }
 }
