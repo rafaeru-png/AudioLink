@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="AudioLink"
         Icon="{StaticResource AppIcon}"
-        Width="1180"
-        Height="800"
-        MinWidth="980"
-        MinHeight="680"
+        Width="1120"
+        Height="760"
+        MinWidth="760"
+        MinHeight="540"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource WindowBackground}"
         Foreground="{StaticResource TextPrimary}"
@@ -188,7 +188,7 @@
                                                Margin="22,4,0,10"
                                                TextWrapping="Wrap" />
                                     <DockPanel LastChildFill="False">
-                                        <TextBlock Text="Aplicativos disponiveis" Foreground="#BBD4ED" FontSize="11" VerticalAlignment="Center" />
+                                        <TextBlock Text="Aplicativos disponíveis" Foreground="#BBD4ED" FontSize="11" VerticalAlignment="Center" />
                                         <Button x:Name="RefreshApplicationButton"
                                                 DockPanel.Dock="Right"
                                                 Content="Atualizar"
@@ -197,7 +197,7 @@
                                     </DockPanel>
                                     <StackPanel x:Name="ApplicationSourcesPanel" Margin="0,10,0,0" />
                                     <TextBlock x:Name="ApplicationMixerStatusText"
-                                               Text="Ative a separacao para escolher os aplicativos."
+                                               Text="Ative a separação para escolher os aplicativos."
                                                Foreground="{StaticResource TextDim}"
                                                FontSize="10"
                                                Margin="0,8,0,0"
@@ -305,7 +305,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <Button x:Name="TestConnectionButton"
-                                        Content="Testar conexÃ£o"
+                                        Content="Testar conexão"
                                         Style="{StaticResource QuietButton}"
                                         Click="TestConnectionButton_Click"
                                         Margin="0,0,8,0" />
@@ -333,13 +333,13 @@
                                            TextWrapping="Wrap" />
                             </Border>
                             <CheckBox x:Name="MonitorAudioCheckBox"
-                                      Content="Ouvir o audio enviado neste computador"
+                                      Content="Ouvir o áudio enviado neste computador"
                                       Foreground="#D9E6FF"
                                       FontSize="12"
                                       Margin="0,14,0,0"
                                       Checked="MonitorAudioCheckBox_Changed"
                                       Unchecked="MonitorAudioCheckBox_Changed" />
-                            <TextBlock Text="Use fones de ouvido para evitar microfonia. O retorno e uma copia do mesmo mix enviado ao celular."
+                            <TextBlock Text="Use fones de ouvido para evitar microfonia. O retorno é uma cópia do mesmo mix enviado ao celular."
                                        Foreground="{StaticResource TextDim}"
                                        FontSize="10"
                                        Margin="22,5,0,0"

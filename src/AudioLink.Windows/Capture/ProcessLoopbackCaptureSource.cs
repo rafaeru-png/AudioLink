@@ -11,7 +11,7 @@ namespace AudioLink.Windows.Capture;
 internal sealed class ProcessLoopbackWaveIn : IWaveIn
 {
     private const string ProcessLoopbackDevice = "VAD\\Process_Loopback";
-    private const uint StreamLoopback = 0x0002;
+    private const uint StreamLoopback = 0x00020000;
     private const ushort VariantBlob = 65;
     private static readonly Guid AudioClientIid = new("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2");
     private static readonly Guid CaptureClientIid = new("C8ADBD64-E71E-48a0-A4DE-185C395CD317");
@@ -83,16 +83,8 @@ internal sealed class ProcessLoopbackWaveIn : IWaveIn
         {
             await ActivateAsync(cancellationToken).ConfigureAwait(false);
             var client = _client ?? throw new InvalidOperationException("A API não retornou um cliente de áudio.");
-            client.GetMixFormat(out var mixFormatPointer);
-            try
-            {
-                WaveFormat = WaveFormat.MarshalFromPtr(mixFormatPointer);
-            }
-            finally
-            {
-                Marshal.FreeCoTaskMem(mixFormatPointer);
-            }
-
+            // Process Loopback (VAD\Process_Loopback) does not support GetMixFormat;
+            // initialize explicitly with the requested IEEE float capture format.
             var format = MarshalToWaveFormat(WaveFormat);
             var formatPointer = Marshal.AllocHGlobal(Marshal.SizeOf<WaveFormatEx>());
             try
@@ -108,41 +100,46 @@ internal sealed class ProcessLoopbackWaveIn : IWaveIn
             _captureClient = (IAudioCaptureClientNative)Marshal.GetObjectForIUnknown(capturePointer);
             Marshal.Release(capturePointer);
             client.Start();
-
-            while (!cancellationToken.IsCancellationRequested)
+            try
             {
-                _captureClient.GetNextPacketSize(out var packetFrames);
-                if (packetFrames == 0)
+                while (!cancellationToken.IsCancellationRequested)
                 {
-                    await Task.Delay(3, cancellationToken).ConfigureAwait(false);
-                    continue;
-                }
-
-                while (packetFrames > 0)
-                {
-                    _captureClient.GetBuffer(out var data, out var frames, out var flags, out _, out _);
-                    try
+                    _captureClient.GetNextPacketSize(out var packetFrames);
+                    if (packetFrames == 0)
                     {
-                        var bytesPerFrame = format.nBlockAlign;
-                        var bytes = checked((int)(frames * bytesPerFrame));
-                        var managed = new byte[bytes];
-                        if ((flags & 1) == 0)
+                        await Task.Delay(3, cancellationToken).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    while (packetFrames > 0)
+                    {
+                        _captureClient.GetBuffer(out var data, out var frames, out var flags, out _, out _);
+                        try
                         {
-                            Marshal.Copy(data, managed, 0, bytes);
+                            var bytesPerFrame = format.nBlockAlign;
+                            var bytes = checked((int)(frames * bytesPerFrame));
+                            var managed = new byte[bytes];
+                            if ((flags & 2) == 0)
+                            {
+                                Marshal.Copy(data, managed, 0, bytes);
+                            }
+
+                            DataAvailable?.Invoke(this, new WaveInEventArgs(managed, bytes));
+                        }
+                        finally
+                        {
+                            _captureClient.ReleaseBuffer(frames);
                         }
 
-                        DataAvailable?.Invoke(this, new WaveInEventArgs(managed, bytes));
+                        _captureClient.GetNextPacketSize(out packetFrames);
                     }
-                    finally
-                    {
-                        _captureClient.ReleaseBuffer(frames);
-                    }
-
-                    _captureClient.GetNextPacketSize(out packetFrames);
                 }
             }
+            finally
+            {
+                client.Stop();
+            }
 
-            client.Stop();
             RecordingStopped?.Invoke(this, new StoppedEventArgs(null));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -182,7 +179,7 @@ internal sealed class ProcessLoopbackWaveIn : IWaveIn
             var result = ActivateAudioInterfaceAsync(ProcessLoopbackDevice, AudioClientIid, variantPointer, handler, out var operation);
             Marshal.ThrowExceptionForHR(result);
             Marshal.Release(operation);
-            await _activation.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            _client = await _activation.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {

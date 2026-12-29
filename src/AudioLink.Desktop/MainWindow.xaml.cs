@@ -616,9 +616,22 @@ public partial class MainWindow : Window
                 Margin = new Thickness(10, 0, 10, 0),
                 VerticalAlignment = VerticalAlignment.Center,
             };
-            selection.Checked += (_, _) => gain.IsEnabled = true;
-            selection.Unchecked += (_, _) => gain.IsEnabled = false;
-            gain.ValueChanged += (_, args) => value.Text = $"{args.NewValue:0}%";
+            var option = new ApplicationSourceOption(source, selection, gain, meter);
+            selection.Checked += (_, _) =>
+            {
+                gain.IsEnabled = true;
+                option.IsSelected = true;
+            };
+            selection.Unchecked += (_, _) =>
+            {
+                gain.IsEnabled = false;
+                option.IsSelected = false;
+            };
+            gain.ValueChanged += (_, args) =>
+            {
+                value.Text = $"{args.NewValue:0}%";
+                option.GainFactor = (float)(args.NewValue / 100d);
+            };
 
             var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4), LastChildFill = false };
             DockPanel.SetDock(value, Dock.Right);
@@ -629,7 +642,7 @@ public partial class MainWindow : Window
             row.Children.Add(meter);
             row.Children.Add(selection);
             ApplicationSourcesPanel.Children.Add(row);
-            _applicationOptions.Add(new ApplicationSourceOption(source, selection, gain, meter));
+            _applicationOptions.Add(option);
         }
 
         ApplicationMixerStatusText.Text = sources.Count == 0
@@ -666,6 +679,11 @@ public partial class MainWindow : Window
                 throw;
             }
         }
+
+        if (_applicationChannels.Count == 0)
+        {
+            throw new InvalidOperationException("Marque pelo menos um aplicativo antes de iniciar o áudio.");
+        }
     }
 
     private void StopInputCapture()
@@ -693,7 +711,7 @@ public partial class MainWindow : Window
         _includeInput = ComputerAndInputRadio.IsChecked == true;
         UpdateModeVisuals();
 
-        if (_systemCapture?.IsRunning == true)
+        if (_systemCapture?.IsRunning == true || _applicationChannels.Count > 0)
         {
             try
             {
@@ -733,7 +751,7 @@ public partial class MainWindow : Window
 
     private void InputDeviceComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_loadingInputDevices || !_includeInput || _systemCapture?.IsRunning != true)
+        if (_loadingInputDevices || !_includeInput || (_systemCapture?.IsRunning != true && _applicationChannels.Count == 0))
         {
             return;
         }
@@ -868,8 +886,8 @@ public partial class MainWindow : Window
                                 frame.Samples,
                                 frame.SampleRate,
                                 frame.Channels,
-                                (float)(channel.Option.Gain.Value / 100d),
-                                channel.Option.Selection.IsChecked != true));
+                                channel.Option.GainFactor,
+                                !channel.Option.IsSelected));
                         }
                     }
 
@@ -1018,7 +1036,9 @@ public partial class MainWindow : Window
             bridge.ControlReceived += NativeBridge_ControlReceived;
             await bridge.ConnectAsync(serverUri, capture.SourceId, format.SampleRate, format.Channels);
 
-            if (!ReferenceEquals(_systemCapture, capture) || !capture.IsRunning)
+            var isActiveCapture = ReferenceEquals(_systemCapture, capture)
+                || _applicationChannels.Any(channel => ReferenceEquals(channel.Capture, capture));
+            if (!isActiveCapture || !capture.IsRunning)
             {
                 bridge.Faulted -= NativeBridge_Faulted;
                 bridge.ControlReceived -= NativeBridge_ControlReceived;
@@ -1197,12 +1217,20 @@ public partial class MainWindow : Window
             _systemCapture = null;
         }
 
+        foreach (var channel in _applicationChannels)
+        {
+            channel.Capture.CaptureFaulted -= Capture_Faulted;
+            channel.Capture.Dispose();
+        }
+        _applicationChannels.Clear();
+
         _nativeMixer = null;
     }
 
     private void MonitorAudioCheckBox_Changed(object sender, RoutedEventArgs e)
     {
-        if (_systemCapture?.Format is null)
+        var activeFormat = _systemCapture?.Format ?? _applicationChannels.FirstOrDefault()?.Capture.Format;
+        if (activeFormat is null)
         {
             return;
         }
@@ -1211,7 +1239,7 @@ public partial class MainWindow : Window
         {
             if (MonitorAudioCheckBox.IsChecked == true)
             {
-                StartLocalMonitor(_systemCapture.Format);
+                StartLocalMonitor(activeFormat);
             }
             else
             {
@@ -1222,7 +1250,7 @@ public partial class MainWindow : Window
         {
             MonitorAudioCheckBox.IsChecked = false;
             StopLocalMonitor();
-            SetErrorState("Nao foi possivel ativar a escuta", exception.Message);
+            SetErrorState("Não foi possível ativar a escuta", exception.Message);
         }
     }
 
@@ -1414,11 +1442,32 @@ public partial class MainWindow : Window
         int Port,
         bool LanAvailable);
 
-    private sealed record ApplicationSourceOption(
-        SourceDescriptor Source,
-        CheckBox Selection,
-        Slider Gain,
-        ProgressBar Meter);
+    private sealed class ApplicationSourceOption(
+        SourceDescriptor source,
+        CheckBox selection,
+        Slider gain,
+        ProgressBar meter)
+    {
+        private float _gainFactor = 1f;
+        private int _isSelected;
+
+        public SourceDescriptor Source { get; } = source;
+        public CheckBox Selection { get; } = selection;
+        public Slider Gain { get; } = gain;
+        public ProgressBar Meter { get; } = meter;
+
+        public float GainFactor
+        {
+            get => Volatile.Read(ref _gainFactor);
+            set => Volatile.Write(ref _gainFactor, value);
+        }
+
+        public bool IsSelected
+        {
+            get => Volatile.Read(ref _isSelected) != 0;
+            set => Volatile.Write(ref _isSelected, value ? 1 : 0);
+        }
+    }
 
     private sealed class ApplicationCaptureChannel(ApplicationSourceOption option, WasapiCaptureSource capture)
     {
