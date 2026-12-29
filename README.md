@@ -167,6 +167,13 @@ configurações e pode ser fechado a qualquer momento.
   suporte à Web Share API exibem `Compartilhar / Salvar` para enviar o vídeo
   direto para a galeria/arquivos.
 
+## Release 0.2.4
+
+Esta release reúne as correções da auditoria desktop e o suporte a múltiplos
+celulares. Foram executados `dotnet build` e `npm.cmd test`, com 13/13 testes
+aprovados. A validação física em Windows 11, Android e iPhone continua
+necessária para confirmar Process Loopback e gravação A/V.
+
 ## Estado conhecido
 
 Já está implementado e verificável:

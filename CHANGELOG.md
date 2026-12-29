@@ -40,6 +40,14 @@
 - Escuta local opcional do mesmo áudio que é enviado ao celular.
 - Captura isolada baseada na API Process Loopback do Windows.
 
+## 0.2.4 - auditoria desktop e usabilidade multi-dispositivo
+
+- Correções do Process Loopback e do ciclo de vida do mixer por aplicativo.
+- Mixer por aplicativo com estado thread-safe, descarte correto e escuta local.
+- Suporte a até 4 celulares simultâneos, reconexão, alternância de câmera,
+  Wake Lock, re-amostragem de áudio e compartilhamento da gravação.
+- Janela Windows com tamanho mínimo mais compatível e textos revisados.
+
 ### Limites conhecidos
 
 - A captura individual exige Windows build 20348 ou superior; em builds

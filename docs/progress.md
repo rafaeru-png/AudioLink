@@ -724,6 +724,12 @@ roteador/Wi-Fi, normalmente isolamento de clientes ou rede de visitantes.
 - `npm.cmd test`: 13/13 testes passaram, incluindo o novo teste de broadcast simultâneo para múltiplos celulares e notificação `native-ended`.
 - Simulação ao vivo contra `demo/server.mjs`: confirmou 2 celulares simultâneos recebendo `format`, PCM idêntico sem derrubar o primeiro aparelho, propagação imediata de `native-ended` ao encerrar a fonte nativa e proteção `429` após 6 códigos inválidos.
 
+### Release 0.2.4 preparada
+
+- Os commits da auditoria foram incorporados à `main`.
+- O pacote Release e o checksum foram gerados e validados antes da publicação.
+- A validação física em Windows 11, Android e iPhone continua pendente.
+
 ### Pendente (validação física)
 
 - Execução real de Process Loopback em Windows 11 / build 20348+ (host atual está em build 19045).
